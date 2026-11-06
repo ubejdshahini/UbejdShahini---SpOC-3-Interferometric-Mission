@@ -67,3 +67,23 @@ vcpkg_installed/
 # test output & cache
 Testing/
 .cache/
+
+# Python
+__pycache__/
+*.pyc
+.ipynb_checkpoints/
+
+# Environments
+.venv/
+.conda/
+
+# VS Code (keep shared config only)
+.vscode/*
+!.vscode/settings.json
+!.vscode/extensions.json
+
+# Results: keep final solutions, ignore scratch
+results/tmp/
+*.log
+
+setup.md
