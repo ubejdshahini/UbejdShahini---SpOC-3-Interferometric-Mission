@@ -1,0 +1,42 @@
+Config: ALGOS=['sade', 'de'], SEEDS=[0], BUDGET=500, WORKERS=5
+finished=1/2 algo=de seed=0 objective=-0.00680272 elapsed=2.05s evals=500
+finished=2/2 algo=sade seed=0 objective=-0.00000000 elapsed=2.23s evals=500
+
+=== SUMMARY (lower objective is better) ===
+algo               best           mean            std
+de          -0.00680272    -0.00680272     0.00000000
+sade        -0.00000000     0.00000000     0.00000000
+
+BEST: de objective=-0.00680272 (saved to results/best_x_benchmark.npy)
+Config: ALGOS=['sade', 'de'], SEEDS=[0], BUDGET=500, WORKERS=5
+finished=1/2 algo=sade seed=0 objective=-0.00000000 elapsed=1.78s evals=500
+finished=2/2 algo=de seed=0 objective=-0.00680272 elapsed=1.73s evals=500
+
+=== SUMMARY (lower objective is better) ===
+algo               best           mean            std
+de          -0.00680272    -0.00680272     0.00000000
+sade        -0.00000000     0.00000000     0.00000000
+
+BEST: de objective=-0.00680272 (saved to results/best_x_benchmark.npy)
+Stage elapsed: 11.55s
+Config: ALGOS=['sade', 'de1220', 'de', 'pso', 'cmaes', 'sga', 'abc', 'gwo'], SEEDS=[0, 1, 2, 3, 4], BUDGET=20000, WORKERS=5
+finished=1/40 algo=sade seed=1 objective=-0.02040816 elapsed=30.10s evals=20000
+finished=2/40 algo=sade seed=0 objective=-0.02040816 elapsed=30.84s evals=20000
+finished=3/40 algo=sade seed=4 objective=-0.02040816 elapsed=30.59s evals=20000
+finished=4/40 algo=sade seed=2 objective=-0.02040816 elapsed=30.69s evals=20000
+finished=5/40 algo=sade seed=3 objective=-0.02040816 elapsed=31.71s evals=20000
+finished=6/40 algo=de1220 seed=0 objective=-0.02040816 elapsed=29.74s evals=20000
+finished=7/40 algo=de1220 seed=2 objective=-0.02040816 elapsed=29.91s evals=20000
+finished=8/40 algo=de1220 seed=1 objective=-0.00680272 elapsed=30.44s evals=20000
+finished=9/40 algo=de1220 seed=3 objective=-0.02040816 elapsed=30.22s evals=20000
+finished=10/40 algo=de1220 seed=4 objective=-0.02040816 elapsed=30.22s evals=20000
+finished=11/40 algo=de seed=0 objective=-0.02040816 elapsed=28.68s evals=20000
+finished=12/40 algo=de seed=1 objective=-0.02040816 elapsed=28.69s evals=20000
+finished=13/40 algo=de seed=2 objective=-0.02040816 elapsed=29.29s evals=20000
+finished=14/40 algo=de seed=3 objective=-0.02040816 elapsed=29.64s evals=20000
+finished=15/40 algo=de seed=4 objective=-0.02040816 elapsed=29.36s evals=20000
+finished=16/40 algo=pso seed=0 objective=-0.00680272 elapsed=28.89s evals=20000
+finished=17/40 algo=pso seed=1 objective=-0.00680272 elapsed=29.26s evals=20000
+finished=18/40 algo=pso seed=2 objective=-0.02040816 elapsed=29.15s evals=20000
+finished=19/40 algo=pso seed=3 objective=-0.00680272 elapsed=29.42s evals=20000
+finished=20/40 algo=pso seed=4 objective=-0.00680272 elapsed=29.40s evals=20000
