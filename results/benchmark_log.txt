@@ -40,3 +40,119 @@ finished=17/40 algo=pso seed=1 objective=-0.00680272 elapsed=29.26s evals=20000
 finished=18/40 algo=pso seed=2 objective=-0.02040816 elapsed=29.15s evals=20000
 finished=19/40 algo=pso seed=3 objective=-0.00680272 elapsed=29.42s evals=20000
 finished=20/40 algo=pso seed=4 objective=-0.00680272 elapsed=29.40s evals=20000
+Config: ALGOS=['sade', 'cmaes'], SEEDS=[0, 1], BUDGET=5000, WORKERS=5
+finished=1/4 algo=cmaes seed=0 objective=-0.07936508 elapsed=1.35s evals=100 status=cut_short reason=no_eval_progress
+finished=2/4 algo=cmaes seed=1 objective=-0.07029478 elapsed=1.32s evals=100 status=cut_short reason=no_eval_progress
+finished=3/4 algo=sade seed=0 objective=-0.08843537 elapsed=7.84s evals=5000 status=complete
+finished=4/4 algo=sade seed=1 objective=-0.08390023 elapsed=7.90s evals=5000 status=complete
+
+=== SUMMARY (lower objective is better) ===
+algo               best           mean            std
+sade        -0.08843537    -0.08616780     0.00226757
+cmaes                                NO COMPLETE RUNS
+
+BEST: sade objective=-0.08843537 (saved to results/best_x_benchmark.npy)
+Jobs cut short: 2 (details are in each job's completion line above).
+Stage elapsed: 18.88s
+Config: ALGOS=['sade', 'cmaes'], SEEDS=[0, 1], BUDGET=5000, WORKERS=5
+finished=1/4 algo=cmaes seed=0 objective=-0.11111111 elapsed=8.04s evals=5000 status=complete
+finished=2/4 algo=sade seed=1 objective=-0.08390023 elapsed=8.21s evals=5000 status=complete
+finished=3/4 algo=sade seed=0 objective=-0.08843537 elapsed=8.40s evals=5000 status=complete
+finished=4/4 algo=cmaes seed=1 objective=-0.11564626 elapsed=8.27s evals=5000 status=complete
+
+=== SUMMARY (lower objective is better) ===
+algo               best           mean            std
+cmaes       -0.11564626    -0.11337868     0.00226757
+sade        -0.08843537    -0.08616780     0.00226757
+
+BEST: cmaes objective=-0.11564626 (saved to results/best_x_benchmark.npy)
+Stage elapsed: 17.83s
+Config: ALGOS=['sade', 'de1220', 'de', 'pso', 'cmaes_s0.001', 'cmaes_s0.01', 'cmaes_s0.1', 'sga', 'abc', 'gwo'], SEEDS=[0, 1, 2, 3, 4], BUDGET=50000, WORKERS=5, INIT=near-neutral
+Resuming: 0 full-budget jobs already recorded in results/stage2_jobs.csv; 50 jobs remain.
+finished=1/50 algo=sade seed=3 objective=-0.11564626 elapsed=144.78s evals=50000 status=complete csv=results/stage2_jobs.csv
+finished=2/50 algo=sade seed=2 objective=-0.11564626 elapsed=145.37s evals=50000 status=complete csv=results/stage2_jobs.csv
+finished=3/50 algo=sade seed=1 objective=-0.11564626 elapsed=145.91s evals=50000 status=complete csv=results/stage2_jobs.csv
+finished=4/50 algo=sade seed=4 objective=-0.11564626 elapsed=145.82s evals=50000 status=complete csv=results/stage2_jobs.csv
+finished=5/50 algo=sade seed=0 objective=-0.11564626 elapsed=147.84s evals=50000 status=complete csv=results/stage2_jobs.csv
+finished=6/50 algo=de1220 seed=0 objective=-0.11564626 elapsed=94.12s evals=50000 status=complete csv=results/stage2_jobs.csv
+finished=7/50 algo=de1220 seed=1 objective=-0.11564626 elapsed=95.26s evals=50000 status=complete csv=results/stage2_jobs.csv
+finished=8/50 algo=de1220 seed=2 objective=-0.11564626 elapsed=95.27s evals=50000 status=complete csv=results/stage2_jobs.csv
+finished=9/50 algo=de1220 seed=3 objective=-0.11564626 elapsed=95.36s evals=50000 status=complete csv=results/stage2_jobs.csv
+finished=10/50 algo=de1220 seed=4 objective=-0.11564626 elapsed=96.93s evals=50000 status=complete csv=results/stage2_jobs.csv
+finished=11/50 algo=de seed=0 objective=-0.11564626 elapsed=95.06s evals=50000 status=complete csv=results/stage2_jobs.csv
+finished=12/50 algo=de seed=1 objective=-0.11564626 elapsed=95.16s evals=50000 status=complete csv=results/stage2_jobs.csv
+finished=13/50 algo=de seed=2 objective=-0.11564626 elapsed=95.43s evals=50000 status=complete csv=results/stage2_jobs.csv
+finished=14/50 algo=de seed=3 objective=-0.11564626 elapsed=95.10s evals=50000 status=complete csv=results/stage2_jobs.csv
+finished=15/50 algo=de seed=4 objective=-0.11564626 elapsed=94.68s evals=50000 status=complete csv=results/stage2_jobs.csv
+finished=16/50 algo=pso seed=0 objective=-0.10657596 elapsed=71.55s evals=50000 status=complete csv=results/stage2_jobs.csv
+finished=17/50 algo=pso seed=1 objective=-0.10657596 elapsed=73.38s evals=50000 status=complete csv=results/stage2_jobs.csv
+finished=18/50 algo=pso seed=2 objective=-0.11111111 elapsed=74.30s evals=50000 status=complete csv=results/stage2_jobs.csv
+finished=19/50 algo=pso seed=3 objective=-0.10657596 elapsed=75.27s evals=50000 status=complete csv=results/stage2_jobs.csv
+finished=20/50 algo=pso seed=4 objective=-0.10657596 elapsed=74.91s evals=50000 status=complete csv=results/stage2_jobs.csv
+finished=21/50 algo=cmaes_s0.001 seed=1 objective=-0.11564626 elapsed=11.61s evals=7450 status=cut_short reason=no_eval_progress csv=results/stage2_jobs.csv
+finished=22/50 algo=cmaes_s0.001 seed=0 objective=-0.11111111 elapsed=18.40s evals=12150 status=cut_short reason=no_eval_progress csv=results/stage2_jobs.csv
+finished=23/50 algo=cmaes_s0.001 seed=3 objective=-0.10657596 elapsed=16.26s evals=10700 status=cut_short reason=no_eval_progress csv=results/stage2_jobs.csv
+finished=24/50 algo=cmaes_s0.001 seed=4 objective=-0.11564626 elapsed=18.73s evals=12050 status=cut_short reason=no_eval_progress csv=results/stage2_jobs.csv
+finished=25/50 algo=cmaes_s0.001 seed=2 objective=-0.11564626 elapsed=24.98s evals=16250 status=cut_short reason=no_eval_progress csv=results/stage2_jobs.csv
+finished=26/50 algo=cmaes_s0.01 seed=1 objective=-0.11564626 elapsed=21.39s evals=14300 status=cut_short reason=no_eval_progress csv=results/stage2_jobs.csv
+finished=27/50 algo=cmaes_s0.1 seed=0 objective=-0.07936508 elapsed=2.46s evals=1600 status=cut_short reason=no_eval_progress csv=results/stage2_jobs.csv
+finished=28/50 algo=cmaes_s0.1 seed=1 objective=-0.07029478 elapsed=2.08s evals=1400 status=cut_short reason=no_eval_progress csv=results/stage2_jobs.csv
+finished=29/50 algo=cmaes_s0.1 seed=2 objective=-0.08390023 elapsed=1.71s evals=1100 status=cut_short reason=no_eval_progress csv=results/stage2_jobs.csv
+finished=30/50 algo=cmaes_s0.1 seed=3 objective=-0.07482993 elapsed=0.29s evals=150 status=cut_short reason=no_eval_progress csv=results/stage2_jobs.csv
+finished=31/50 algo=cmaes_s0.1 seed=4 objective=-0.07936508 elapsed=2.97s evals=2000 status=cut_short reason=no_eval_progress csv=results/stage2_jobs.csv
+finished=32/50 algo=cmaes_s0.01 seed=2 objective=-0.11564626 elapsed=26.98s evals=17200 status=cut_short reason=no_eval_progress csv=results/stage2_jobs.csv
+finished=33/50 algo=cmaes_s0.01 seed=0 objective=-0.11564626 elapsed=36.71s evals=23800 status=cut_short reason=no_eval_progress csv=results/stage2_jobs.csv
+finished=34/50 algo=cmaes_s0.01 seed=3 objective=-0.11564626 elapsed=25.73s evals=16000 status=cut_short reason=no_eval_progress csv=results/stage2_jobs.csv
+finished=35/50 algo=cmaes_s0.01 seed=4 objective=-0.10657596 elapsed=40.03s evals=26300 status=cut_short reason=no_eval_progress csv=results/stage2_jobs.csv
+finished=36/50 algo=sga seed=0 objective=-0.14285714 elapsed=73.21s evals=50000 status=complete csv=results/stage2_jobs.csv
+finished=37/50 algo=sga seed=1 objective=-0.14285714 elapsed=76.39s evals=50000 status=complete csv=results/stage2_jobs.csv
+finished=38/50 algo=sga seed=2 objective=-0.14285714 elapsed=75.00s evals=50000 status=complete csv=results/stage2_jobs.csv
+finished=39/50 algo=sga seed=3 objective=-0.14285714 elapsed=77.14s evals=50000 status=complete csv=results/stage2_jobs.csv
+finished=40/50 algo=sga seed=4 objective=-0.14285714 elapsed=75.82s evals=50000 status=complete csv=results/stage2_jobs.csv
+PROGRESS jobs_done=40/50 best_so_far=-0.14285714 (sga)
+Config: ALGOS=['sade', 'de1220', 'de', 'pso', 'cmaes_s0.001', 'cmaes_s0.01', 'cmaes_s0.1', 'sga', 'abc', 'gwo'], SEEDS=[0, 1, 2, 3, 4], BUDGET=50000, WORKERS=5, INIT=near-neutral
+Resuming: 25 full-budget jobs already recorded in results/stage2_jobs.csv; 25 jobs remain.
+finished=26/50 algo=cmaes_s0.001 seed=1 objective=-0.11564626 elapsed=11.81s evals=7450 status=cut_short reason=no_eval_progress csv=results/stage2_jobs.csv
+finished=27/50 algo=cmaes_s0.001 seed=3 objective=-0.10657596 elapsed=16.69s evals=10700 status=cut_short reason=no_eval_progress csv=results/stage2_jobs.csv
+finished=28/50 algo=cmaes_s0.001 seed=0 objective=-0.11111111 elapsed=18.99s evals=12150 status=cut_short reason=no_eval_progress csv=results/stage2_jobs.csv
+finished=29/50 algo=cmaes_s0.001 seed=4 objective=-0.11564626 elapsed=19.21s evals=12050 status=cut_short reason=no_eval_progress csv=results/stage2_jobs.csv
+finished=30/50 algo=cmaes_s0.001 seed=2 objective=-0.11564626 elapsed=25.32s evals=16250 status=cut_short reason=no_eval_progress csv=results/stage2_jobs.csv
+finished=31/50 algo=cmaes_s0.01 seed=1 objective=-0.11564626 elapsed=21.23s evals=14300 status=cut_short reason=no_eval_progress csv=results/stage2_jobs.csv
+finished=32/50 algo=cmaes_s0.1 seed=0 objective=-0.07936508 elapsed=2.41s evals=1600 status=cut_short reason=no_eval_progress csv=results/stage2_jobs.csv
+finished=33/50 algo=cmaes_s0.1 seed=1 objective=-0.07029478 elapsed=1.99s evals=1400 status=cut_short reason=no_eval_progress csv=results/stage2_jobs.csv
+finished=34/50 algo=cmaes_s0.01 seed=3 objective=-0.11564626 elapsed=23.73s evals=16000 status=cut_short reason=no_eval_progress csv=results/stage2_jobs.csv
+finished=35/50 algo=cmaes_s0.1 seed=3 objective=-0.07482993 elapsed=0.24s evals=150 status=cut_short reason=no_eval_progress csv=results/stage2_jobs.csv
+finished=36/50 algo=cmaes_s0.01 seed=2 objective=-0.11564626 elapsed=25.08s evals=17200 status=cut_short reason=no_eval_progress csv=results/stage2_jobs.csv
+finished=37/50 algo=cmaes_s0.1 seed=2 objective=-0.08390023 elapsed=1.62s evals=1100 status=cut_short reason=no_eval_progress csv=results/stage2_jobs.csv
+finished=38/50 algo=cmaes_s0.1 seed=4 objective=-0.07936508 elapsed=3.01s evals=2000 status=cut_short reason=no_eval_progress csv=results/stage2_jobs.csv
+finished=39/50 algo=cmaes_s0.01 seed=0 objective=-0.11564626 elapsed=35.08s evals=23800 status=cut_short reason=no_eval_progress csv=results/stage2_jobs.csv
+finished=40/50 algo=cmaes_s0.01 seed=4 objective=-0.10657596 elapsed=39.35s evals=26300 status=cut_short reason=no_eval_progress csv=results/stage2_jobs.csv
+finished=41/50 algo=abc seed=0 objective=-0.09297052 elapsed=73.45s evals=50000 status=complete csv=results/stage2_jobs.csv
+finished=42/50 algo=abc seed=1 objective=-0.08843537 elapsed=73.91s evals=50000 status=complete csv=results/stage2_jobs.csv
+finished=43/50 algo=abc seed=2 objective=-0.08843537 elapsed=72.57s evals=50000 status=complete csv=results/stage2_jobs.csv
+finished=44/50 algo=abc seed=3 objective=-0.09297052 elapsed=73.07s evals=50000 status=complete csv=results/stage2_jobs.csv
+finished=45/50 algo=abc seed=4 objective=-0.09297052 elapsed=72.94s evals=50000 status=complete csv=results/stage2_jobs.csv
+finished=46/50 algo=gwo seed=0 objective=-0.07936508 elapsed=71.41s evals=50000 status=complete csv=results/stage2_jobs.csv
+finished=47/50 algo=gwo seed=1 objective=-0.07029478 elapsed=71.58s evals=50000 status=complete csv=results/stage2_jobs.csv
+finished=48/50 algo=gwo seed=2 objective=-0.08390023 elapsed=73.58s evals=50000 status=complete csv=results/stage2_jobs.csv
+finished=49/50 algo=gwo seed=3 objective=-0.07482993 elapsed=73.46s evals=50000 status=complete csv=results/stage2_jobs.csv
+finished=50/50 algo=gwo seed=4 objective=-0.07936508 elapsed=72.51s evals=50000 status=complete csv=results/stage2_jobs.csv
+
+=== SUMMARY (lower objective is better) ===
+algo               best           mean            std
+sga         -0.14285714    -0.14285714     0.00000000
+sade        -0.11564626    -0.11564626     0.00000000
+de1220      -0.11564626    -0.11564626     0.00000000
+de          -0.11564626    -0.11564626     0.00000000
+pso         -0.11111111    -0.10748299     0.00181406
+abc         -0.09297052    -0.09115646     0.00222176
+gwo         -0.08390023    -0.07755102     0.00462496
+cmaes_s0.001                             NO COMPLETE RUNS
+cmaes_s0.01                             NO COMPLETE RUNS
+cmaes_s0.1                             NO COMPLETE RUNS
+
+BEST: sga objective=-0.14285714 (saved from full-budget job)
+VERIFY: reevaluated objective=-0.142857142857 match=True
+Jobs cut short: 15 (details are in each job's completion line above).
+Stage elapsed: 221.14s
+Updated results/benchmark_report.md

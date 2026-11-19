@@ -1,4 +1,4 @@
-# Interferometric Mission Benchmark Report
+﻿# Interferometric Mission Benchmark Report
 
 - **Project:** UbejdShahini---SpOC-3-Interferometric-Mission
 - **Work started:** 2026-11-18 20:46:49 +01:00, read from the computer clock
@@ -75,3 +75,105 @@ The `explore.py` run used 50 random samples with seed 0. It reported best `-0.00
 ## Final conclusion
 
 Stage 1 is incomplete, so there is no final winning algorithm or Stage 1 best solution file. The current `results/best_x_benchmark.npy` is only the smoke-test solution. Stage 2 has not started and remains pending approval.
+
+## Follow-up investigation (2026-11-19 18:38 +01:00)
+
+- Fitness confirmation: `fitness_impl` returns `[-min(fill_factor)]`, so it maximizes the worst of the three per-time sums. It propagates `dx0 * 1e-4` with each STM and divides the result by `1e-4` before scoring. At `t=0` positions are cropped outside `[-1,1]`; at later observations they are first divided by `1.23`, then cropped. Thus the later raw relative positions can extend to about `Â±1.23` before cropping. Grid indices are formed by scaling positions by `grid_size/2`, shifting by `int(grid_size/2)`, then converting to integers.
+- Decision bounds are dimensionless CR3BP relative coordinates: position genes `[-1,1]` become initial offsets `[-1e-4,1e-4]` in normalized length units; velocity genes `[-10,10]` become `[-1e-3,1e-3]` in normalized velocity units. The implementation applies the same `1e-4` factor to all six state components and reverses it after propagation. In physical units, these correspond to the CR3BP characteristic length/time scales.
+- For the mothership orbit with period `T=5.3810363394`, the STM monodromy matrix is the final matrix in `self.stms` (the initial STM at time zero is identity). Its eigenvalues are `1Â±1.0114e-5 i`, `0.565100Â±0.825022 i`, and `-0.393126Â±0.919484 i`. The smallest singular value of `Phi(T)-I` is numerically zero; a corresponding unit right singular direction is approximately `[0, 0.219933, 0, 0.975515, 0, 0]` (state order x,y,z,vx,vy,vz), with the other singular values starting at `0.5399`. The near-unit eigenpair has residual norm about `1.01e-5`.
+- Seeded 200-sample quick comparison (RNG seed 20261119): each near-neutral satellite state was sampled as a combination of the real and imaginary parts of the near-unit eigenvector, then scaled to satisfy initial position/velocity bounds. All five satellites remained in-grid at all three observations in all 200 cases (mean 5/5); objective best/mean/median were `-0.08390023 / -0.05521542 / -0.05215420`. For 200 plain uniform samples over the decision bounds, mean all-time survivors was `0/5`; mean in-grid counts by observation were `5.00, 0.015, 0.025`. All objectives were zero (best/mean/median `0 / 0 / 0`).
+- This was a short investigation only; Stage 1 was not restarted and Stage 2 was not run.
+
+
+
+
+## Seeded-population quick benchmark (2026-11-19 19:15 +01:00)
+
+- Population initialization now samples five independent satellite states from the near-neutral Floquet eigenspace. For each satellite, draw two independent N(0,1) coefficients for the real and imaginary parts of the eigenvector whose eigenvalue is closest to 1. Multiply the resulting state by min(0.85/max(abs(position)), 9.5/max(abs(velocity))) and then by U(0.25, 0.85). This bounds initial position genes by +/-0.85 and velocity genes by +/-9.5. A NumPy generator seeded by the job seed makes the population reproducible; candidates are added with PyGMO population.push_back.
+- CMA-ES with its default sigma0=0.5 made one generation from the seeded population, then encountered a flat all-zero population and stopped with no evaluation progress at 100 evaluations. Probes of sigma0 values found 0.001 retained objective diversity and improvement. The no-progress guard and 15-minute per-job limit remain active; CMA-ES now uses sigma0=0.001.
+- Requested quick run: BUDGET=5000, seeds 0 and 1, algorithms sade and cmaes. All four jobs completed the full budget. Best by algorithm: sade -0.08843537 (seed 0; mean -0.08616780); cmaes -0.11564626 (seed 1; mean -0.11337868). No full run was started.
+- With five satellites, each projected autocorrelation has at most 5*4+1=21 nonzero lag cells: at most 20 ordered off-diagonal pairs plus the central zero-lag cell. Thus a per-time upper bound on summed fill is 3*21/441, and the objective lower bound is -63/441 = -0.14285714. This is an upper bound on achievable fill, not proof it is simultaneously attained across all three projections and times. The existing results/best_x.npy evaluates to -0.00680272 (5, 1, and 1 satellites in-grid at the three observations), far from this bound.
+
+
+## Stage 2 seeded benchmark (2026-11-19 19:41 +0100)
+
+- Configuration: algorithms=sade, de1220, de, pso, cmaes_s0.001, cmaes_s0.01, cmaes_s0.1, sga, abc, gwo; seeds=[0, 1, 2, 3, 4]; budget=50000; workers=5; initialization=near-neutral.
+- Runtime planning estimate: 2500000 evaluations at 5 ms each across 5 ideal workers = 41.7 minutes.
+- Resumable results are recorded per job in results/stage2_jobs.csv; the benchmark log is results/benchmark_log.txt.
+- Best-vector verification: saved only after a full-budget job; saved objective=-0.142857142857; reevaluated objective=-0.142857142857.
+- Boxplot: results/benchmark_boxplot.png. Overall elapsed: approximately 16.3 minutes including the interrupted first pass and resume (the final resumed invocation took 3.69 minutes).
+
+| Algorithm | Best | Mean | Std. dev. | Full jobs |
+|---|---:|---:|---:|---:|
+| sga | -0.14285714 | -0.14285714 | 0.00000000 | 5 |
+| de | -0.11564626 | -0.11564626 | 0.00000000 | 5 |
+| de1220 | -0.11564626 | -0.11564626 | 0.00000000 | 5 |
+| sade | -0.11564626 | -0.11564626 | 0.00000000 | 5 |
+| pso | -0.11111111 | -0.10748299 | 0.00181406 | 5 |
+| abc | -0.09297052 | -0.09115646 | 0.00222176 | 5 |
+| gwo | -0.08390023 | -0.07755102 | 0.00462496 | 5 |
+| cmaes_s0.001 | n/a | n/a | n/a | 0 |
+| cmaes_s0.01 | n/a | n/a | n/a | 0 |
+| cmaes_s0.1 | n/a | n/a | n/a | 0 |
+
+- Cut-short jobs: 15. They remain resumable and are excluded from statistics.
+
+- The 200-sample six-component random-seed probe drew six independent U(-1, 1) gene components per satellite and multiplied each state by a shared U(0.01, 0.1) amplitude. It averaged 2.355 of 5 satellites in-grid at all three observations; mean in-grid counts by observation were 5.000, 4.060, and 2.715. No sample retained all five at every observation, so this seed type was rejected and the run used only near-neutral samples.
+- ABC uses a 16-member seeded population because one bee-colony generation evaluates 2*population_size candidates. Starting at 16 and using 1,562 generations gives exactly 50,000 evaluations. A one-generation probe confirmed the 32-evaluation increment.
+- SGA reached -0.14285714, equal to the -63/441 theoretical lower bound, confirming this bound is attainable for the objective. The saved full-budget champion was re-evaluated with a matching objective.
+- The resumable CSV contains 35 distinct full-budget jobs and 15 distinct cut-short CMA-ES jobs. The initial interrupted pass and resumed pass each record the cut-short CMA-ES attempts, so there are 30 cut-short attempt rows.
+
+
+
+## Independent ESA validation (2026-11-19 21:40 +0100)
+
+- Downloaded the official ESA evaluation source unchanged to results/esa_evaluation.py.
+- Evaluated results/best_x_benchmark.npy with ESA's udp.fitness: -0.142857142857143. The project evaluator returns the same value; difference is 0.
+- Robustness check used RNG seed 20261119 and independent Gaussian noise per gene, with standard deviation equal to relative_noise times that gene's decision-bound scale (1 for each position gene, 10 for each velocity gene); perturbed values were not clipped. Score-preservation means equality to the baseline within 1e-12.
+- Relative noise 1e-6: 0/100 preserved the score; perturbed-score range -0.13378685 to -0.09297052.
+- Relative noise 1e-4: 0/100 preserved the score; perturbed-score range -0.13378685 to -0.07936508.
+- Saved the XY, XZ, and YZ satellite projections for all three observation times, with the scored grid shown, to results/esa_best_solution_grid.png.
+\n\n## Fragility diagnosis (2026-11-19 21:51 +0100)
+
+- Re-evaluated results/best_x_benchmark.npy with the unchanged ESA evaluator: -0.142857142857143.
+- Noise used independent standard-normal perturbations, scaled by the relative level times each gene's bound scale (1 for 15 position genes, 10 for 15 velocity genes); no clipping. Each score-preservation fraction is out of 100 using a 1e-12 equality tolerance. RNG seed: 20261119.
+
+| Relative noise | All genes | Positions only | Velocities only |
+|---:|---:|---:|---:|
+| 1e-09 | 4/100 | 0/100 | 52/100 |
+| 1e-08 | 1/100 | 0/100 | 23/100 |
+| 1e-07 | 0/100 | 0/100 | 3/100 |
+
+- The position-only results were 0/100 at all levels. Velocity-only preservation fell from 52/100 at 1e-9 to 23/100 at 1e-8 and 3/100 at 1e-7, indicating velocity genes dominate local sensitivity for this vector.
+- Boundary margin is distance to the nearest transition in the evaluator's actual integer grid mapping, divided by nominal cell width 2/11. Positions at t>0 are divided by the 1.23 inflation factor before measuring. No coordinate is within 1e-3 cell widths of a transition. Coordinates numerically equal to zero (absolute value <1e-12) are reported separately; zero is the center of the evaluator's central cell.
+
+| Time index | Satellite | x margin (cell widths) | y margin | z margin | Coordinates at 0 | <1e-3 boundary |
+|---:|---:|---:|---:|---:|---|---|
+| 0 | 1 | 0.999980 | 0.484884 | 0.163835 | - | - |
+| 0 | 2 | 1.000000 | 0.179444 | 1.000000 | z | - |
+| 0 | 3 | 1.000000 | 0.418025 | 0.102548 | - | - |
+| 0 | 4 | 0.999998 | 0.240748 | 0.339880 | - | - |
+| 0 | 5 | 0.999998 | 0.084755 | 1.000000 | z | - |
+| 1 | 1 | 0.999975 | 0.044415 | 0.416912 | - | - |
+| 1 | 2 | 0.999999 | 0.480133 | 0.222769 | - | - |
+| 1 | 3 | 1.000000 | 0.221110 | 0.443960 | - | - |
+| 1 | 4 | 0.999999 | 0.056278 | 0.434026 | - | - |
+| 1 | 5 | 0.727924 | 0.197598 | 1.000000 | z | - |
+| 2 | 1 | 0.999982 | 0.044047 | 0.011209 | - | - |
+| 2 | 2 | 1.000000 | 0.480136 | 0.042021 | - | - |
+| 2 | 3 | 1.000000 | 0.221103 | 0.186531 | - | - |
+| 2 | 4 | 0.999999 | 0.056254 | 0.851231 | - | - |
+| 2 | 5 | 0.518639 | 0.421321 | 1.000000 | z | - |
+
+- Full-vector relative-noise robustness at 1e-7, using the same 100 Gaussian perturbations for each SGA seed (RNG seed 20261120):
+
+| SGA seed | Score-preserving samples | Mean perturbed objective |
+|---:|---:|---:|
+| 0 | 0/100 | -0.11455782 |
+| 1 | 70/100 | -0.13950113 |
+| 2 | 1/100 | -0.11174603 |
+| 3 | 13/100 | -0.11818594 |
+| 4 | 10/100 | -0.12126984 |
+
+- SGA seed 1 was most robust (highest score-preserving fraction, 70/100); saved its vector as results/best_x_robust.npy. ESA re-evaluation: -0.142857142857143. results/best_x_benchmark.npy was left unchanged (SHA-256 verified).
+- Reproduction versions: heyoka 3.2.0; pygmo 2.19.7; numpy 1.26.4.
