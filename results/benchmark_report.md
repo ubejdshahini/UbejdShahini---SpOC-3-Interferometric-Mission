@@ -177,3 +177,86 @@ Stage 1 is incomplete, so there is no final winning algorithm or Stage 1 best so
 
 - SGA seed 1 was most robust (highest score-preserving fraction, 70/100); saved its vector as results/best_x_robust.npy. ESA re-evaluation: -0.142857142857143. results/best_x_benchmark.npy was left unchanged (SHA-256 verified).
 - Reproduction versions: heyoka 3.2.0; pygmo 2.19.7; numpy 1.26.4.
+
+
+## Grid-boundary and autocorrelation diagnostic (2026-11-19 22:07 +0100)
+
+- On best_x_robust.npy, position-only Gaussian noise at relative 1e-9 (100 samples; gene scale 1 for positions and zero for velocities) produced min/median/max score -0.142857142857143 / -0.142857142857143 / -0.142857142857143.
+
+| Score | Samples |
+|---:|---:|
+| -0.142857142857143 | 100 |
+
+- All samples retained -63/441; none dropped by one cell to 62/441 or collapsed. All nine time/plane fill components stayed at 21 nonzero lag cells in every sample:
+
+| Time index | Plane | Changed samples | Delta distribution |
+|---:|---|---:|---|
+| 0 | XY | 0/100 | {0: 100} |
+| 0 | XZ | 0/100 | {0: 100} |
+| 0 | YZ | 0/100 | {0: 100} |
+| 1 | XY | 0/100 | {0: 100} |
+| 1 | XZ | 0/100 | {0: 100} |
+| 1 | YZ | 0/100 | {0: 100} |
+| 2 | XY | 0/100 | {0: 100} |
+| 2 | XZ | 0/100 | {0: 100} |
+| 2 | YZ | 0/100 | {0: 100} |
+
+- Margin correction: the earlier table was incorrect. It omitted zero from the transition set and divided by nominal 2/11 width rather than the actual local cell width. The evaluator computes (points * 11/2) + 5 before integer truncation, so transitions include zero; edge cells also have widths 3/11 and 1/11. Correct margin is nearest-transition distance divided by the width of the containing cell; it cannot exceed 0.5. Observations after t=0 include the 1.23 inflation adjustment. near flags coordinates below 1e-3 local cell widths; zero marks absolute coordinate below 1e-12.
+
+Corrected margins for prior best_x_benchmark.npy:
+
+| Time index | Satellite | x | y | z | zero coordinates | near boundary |
+|---:|---:|---:|---:|---:|---|---|
+| 0 | 1 | 1.9973726e-05 | 0.48488387 | 0.16383504 | - | x |
+| 0 | 2 | 3.5088442e-07 | 0.17944396 | 1.6570159e-18 | z | x,z |
+| 0 | 3 | 4.8963204e-07 | 0.41802502 | 0.10254798 | - | x |
+| 0 | 4 | 1.6111257e-06 | 0.2407479 | 0.33988034 | - | x |
+| 0 | 5 | 1.8853041e-06 | 0.084754586 | 1.7431669e-18 | z | x,z |
+| 1 | 1 | 2.4751336e-05 | 0.044414913 | 0.41691185 | - | x |
+| 1 | 2 | 7.9843608e-07 | 0.48013319 | 0.22276866 | - | x |
+| 1 | 3 | 3.9808002e-07 | 0.22111043 | 0.29597362 | - | x |
+| 1 | 4 | 1.3098584e-06 | 0.056278047 | 0.43402621 | - | x |
+| 1 | 5 | 0.27207588 | 0.39519691 | 4.2844059e-20 | z | z |
+| 2 | 1 | 1.8203181e-05 | 0.044047009 | 0.011209095 | - | x |
+| 2 | 2 | 3.5196169e-08 | 0.48013607 | 0.042020812 | - | x |
+| 2 | 3 | 3.9806931e-07 | 0.22110299 | 0.18653116 | - | x |
+| 2 | 4 | 1.3098657e-06 | 0.056253575 | 0.14876878 | - | x |
+| 2 | 5 | 0.48136108 | 0.42132087 | 1.4644102e-18 | z | z |
+
+Margins for best_x_robust.npy:
+
+| Time index | Satellite | x | y | z | zero coordinates | near boundary |
+|---:|---:|---:|---:|---:|---|---|
+| 0 | 1 | 0.058912084 | 0.26292718 | 0.35136299 | - | - |
+| 0 | 2 | 3.188361e-06 | 0.39526224 | 0.24485409 | - | x |
+| 0 | 3 | 5.5179954e-07 | 0.44131845 | 0.45503378 | - | x |
+| 0 | 4 | 8.2255394e-05 | 0.062815231 | 0.49730816 | - | x |
+| 0 | 5 | 1.6727636e-06 | 0.39407942 | 0.068232766 | - | x |
+| 1 | 1 | 0.48588835 | 0.16947642 | 0.36597137 | - | - |
+| 1 | 2 | 2.5921675e-06 | 0.069367325 | 0.1448652 | - | x |
+| 1 | 3 | 0.325571 | 0.012214695 | 0.256941 | - | - |
+| 1 | 4 | 0.00010428382 | 0.32126268 | 0.48679531 | - | x |
+| 1 | 5 | 1.3599742e-06 | 0.24061125 | 0.30123644 | - | x |
+| 2 | 1 | 0.32734643 | 0.19679601 | 0.16615907 | - | - |
+| 2 | 2 | 2.5921714e-06 | 0.069415754 | 0.29751853 | - | x |
+| 2 | 3 | 0.19322673 | 0.35222055 | 0.38662081 | - | - |
+| 2 | 4 | 7.5507018e-05 | 0.31972974 | 0.48372267 | - | x |
+| 2 | 5 | 1.359978e-06 | 0.24063665 | 0.1992867 | - | x |
+
+- The benchmark vector has exact zero z coordinates for satellites 2 and 5 at t=0 and satellite 5 at t=1 and t=2; these are grid transitions. The robust vector has no exact-zero coordinates, though several x coordinates are within 1e-3 cell widths of a transition.
+
+- Pair-lag audit for best_x_robust.npy:
+
+| Time index | Plane | Distinct sites | Unique nonzero lag cells | Repeated nonzero lag cells | Zero-lag multiplicity | Raw half-cell edges |
+|---:|---|---:|---:|---:|---:|---:|
+| 0 | XY | 5 | 20 | 0 | 5 | 0 |
+| 0 | XZ | 5 | 20 | 0 | 5 | 0 |
+| 0 | YZ | 5 | 20 | 0 | 5 | 0 |
+| 1 | XY | 5 | 20 | 0 | 5 | 0 |
+| 1 | XZ | 5 | 20 | 0 | 5 | 0 |
+| 1 | YZ | 5 | 20 | 0 | 5 | 0 |
+| 2 | XY | 5 | 20 | 0 | 5 | 0 |
+| 2 | XZ | 5 | 20 | 0 | 5 | 0 |
+| 2 | YZ | 5 | 20 | 0 | 5 | 0 |
+
+- All nine projections have five distinct satellite sites and 20 unique nonzero directed lag vectors, with no repeated nonzero lag cells; the zero-lag multiplicity of five is the expected self-pair tie. No raw pair difference lies on a half-cell edge. The evaluator's autocorrelation uses integer lag centers, so discrete lags are not on cell edges.
