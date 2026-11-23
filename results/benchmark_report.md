@@ -325,3 +325,19 @@ Margins for best_x_robust.npy:
 - Best-vector source counts are **3 near-neutral, 26 wide, 11 cell-pair, 0 carried-forward incumbent**. The search favored the wide-source states despite their lower generation yield.
 - Each worker’s search loop stopped at 300 s; its final checkpoint write completed at 300.01–300.02 s. The script was then adjusted to stop search two seconds before `--minutes` so future runs, including longer ones, leave margin for saving and finish within the requested wall-clock cap.
 - Main script: `results/search_dro40_numba.py`. Per-seed stdout/stderr are `results/numba_worker0.log`–`numba_worker4.log` and corresponding `.err` files. All five seed checkpoints are retained separately. No multi-hour run was started.
+
+## DRO expanded-pool long-run comparison (2026-11-23)
+
+- Added 213,911 constructive t0/t1 cell-pair states (after exact all-three-epoch validity checks) to the current pool for seeds 3–4. The expanded pool had 470,484 states total; seeds 0–2 used the 256,573-state current pool. Before searching the new states, the incremental objective matched the official DRO evaluator exactly on 200/200 random 40-satellite sets sampled only from the new candidates.
+- Ran five workers with one OMP/MKL/Numba thread each, `--minutes 150`, per-minute flushed logs and unique five-minute checkpoints. The monitor reported at 15, 30 and 45 minutes. It stopped all workers at 57 minutes because all five seeds had been flat for at least 20 minutes; the most recent improvement was seed 3 at 13:02, and stop time was 13:22:07.
+
+| Seed | Pool group | Final best | Moves/s at stop |
+|---:|---|---:|---:|
+| 0 | Current | **-1.8506841166** | 65,120 |
+| 1 | Current | -1.8364069007 | 65,482 |
+| 2 | Current | -1.8423557406 | 65,270 |
+| 3 | Expanded | -1.8471148126 | 64,694 |
+| 4 | Expanded | -1.8423557406 | 64,630 |
+
+- At 30 minutes the current-pool group led (best -1.8506841 versus -1.8423557). At 45 minutes the current-pool group still led (best -1.8506841 versus -1.8471148). Best overall vector is `dro40_longrun_best_-1.850684117.npy`; official `results/official_dro_40.py` returned **-1.8506841165972632**. Epoch fill sums are **1.8518738846, 1.8506841166, 1.8530636526** (epoch 2 weakest). Its 40 states came from **4 near-neutral, 28 wide, 8 cell-pair** candidates. The score remains 0.0693158834 short of -1.92.
+- Detailed minute logs: `search_log.txt`; 15-minute monitor summaries and flat-stop record: `longrun_monitor.log`; individual worker output/checkpoint files remain under `results/`.

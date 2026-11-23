@@ -149,8 +149,13 @@ def _sites_for(states,stms):
     out[i,t,0]=xyz[0]*G+xyz[1]; out[i,t,1]=xyz[0]*G+xyz[2]; out[i,t,2]=xyz[1]*G+xyz[2]
  return out
 
-def load_pool():
- a=np.load(OUT/'dro40_pool_3of3.npy').astype(np.float32); b=np.load(OUT/'dro40_pool_cell_pairs.npy').astype(np.float32)
+def load_pool(group='current'):
+ a=np.load(OUT/'dro40_pool_3of3.npy').astype(np.float32); b0=np.load(OUT/'dro40_pool_cell_pairs.npy').astype(np.float32)
+ if group=='expanded':
+  b1=np.load(OUT/'dro40_pool_cell_pairs_expanded.npy').astype(np.float32)
+  b=np.concatenate((b0,b1)); newmask=np.r_[np.zeros(len(a)+len(b0),bool),np.ones(len(b1),bool)]
+ else:
+  b=b0; newmask=np.zeros(len(a)+len(b),bool)
  states=np.concatenate((a,b))
  src=np.concatenate((np.r_[np.zeros(228927,np.int8),np.ones(len(a)-228927,np.int8)],np.full(len(b),2,np.int8)))
  incumbent=np.load(OUT/'dro40_best_parallel.npy').reshape(6,40).T.astype(np.float32)
@@ -163,8 +168,8 @@ def load_pool():
   states=np.concatenate((states,np.asarray(extras,np.float32)))
   src=np.r_[src,np.full(len(extras),3,np.int8)]
  sites=_sites_for(states,ST[:,:3,:].copy())
- valid=np.all(sites>=0,axis=(1,2)); states=states[valid]; src=src[valid]; sites=sites[valid]
- return states,src,sites
+ valid=np.all(sites>=0,axis=(1,2)); newids=np.flatnonzero(valid & newmask); states=states[valid]; src=src[valid]; sites=sites[valid]
+ return states,src,sites,newids
 
 def counts_make():
  return (np.zeros((3,3,G*G),np.int16),np.full((3,3,40),-1,np.int16),np.zeros((3,3),np.int16),np.zeros((3,3,K*K),np.int16),np.zeros((3,3),np.int32))
@@ -198,15 +203,15 @@ def best_checkpoint(seed):
   z=np.load(p); vals.append((float(z['score']),p,z['selected'].copy(),int(z['iteration'])))
  return min(vals,key=lambda x:x[0])
 
-def log_line(seed,elapsed,best,moves):
- text=f'{time.strftime("%Y-%m-%d %H:%M:%S")} seed={seed} elapsed_min={elapsed/60:.2f} best={-best:.12f} moves_per_sec={moves:.2f}\n'
+def log_line(seed,group,elapsed,best,moves):
+ text=f'{time.strftime("%Y-%m-%d %H:%M:%S")} seed={seed} group={group} elapsed_min={elapsed/60:.2f} best={-best:.12f} moves_per_sec={moves:.2f}\n'
  fd=os.open(OUT/'search_log.txt',os.O_APPEND|os.O_CREAT|os.O_WRONLY)
  try: os.write(fd,text.encode('utf-8'))
  finally: os.close(fd)
  print(text.rstrip(),flush=True)
 
-def run_worker(seed,minutes,process_start):
- states,src,sites=load_pool(); n=len(states)
+def run_worker(seed,minutes,process_start,group):
+ states,src,sites,newids=load_pool(group); n=len(states)
  # Warm JIT signatures before the bounded search clock; cached signatures make this quick after validation.
  _rng_seed(seed); dummy=np.array([0],np.int32); occ,act,ac,lag,nz=counts_make(); _apply(sites[0],1,occ,act,ac,lag,nz); _score(lag,nz); _apply(sites[0],-1,occ,act,ac,lag,nz); ds=np.full((41,3,3),220,np.int16); di=np.arange(40,dtype=np.int32); du=np.zeros(41,np.bool_); du[di]=True; do,da,dc,dl,dn=_init(di,ds); _rng_seed(seed); _ruin_once(ds,di,du,do,da,dc,dl,dn,_score(dl,dn)[0])
  cp=best_checkpoint(seed)
@@ -226,7 +231,7 @@ def run_worker(seed,minutes,process_start):
  while time.perf_counter()<deadline:
   t=time.perf_counter(); elapsed=t-process_start
   if elapsed-lastlog>=60:
-   log_line(seed,elapsed,best,moves/max(1e-9,t-t0)); lastlog=elapsed
+   log_line(seed,group,elapsed,best,moves/max(1e-9,t-t0)); lastlog=elapsed
   # Do at least one ruin-and-recreate attempt before settling into swaps; avoid starting a long refill near the hard stop.
   if iteration%2500==0 and deadline-time.perf_counter()>40:
    v,ok=_ruin_once(sites,selected,used,occ,act,ac,lag,nz,current)
@@ -243,14 +248,14 @@ def run_worker(seed,minutes,process_start):
   elapsed=time.perf_counter()-process_start
   if elapsed>=lastcheckpoint:
    checkpoint(seed,bestids,-best,iteration,elapsed,states); lastcheckpoint+=300
- if lastlog<minutes*60: log_line(seed,time.perf_counter()-process_start,best,moves/max(1e-9,time.perf_counter()-t0))
+ if lastlog<minutes*60: log_line(seed,group,time.perf_counter()-process_start,best,moves/max(1e-9,time.perf_counter()-t0))
  p=checkpoint(seed,bestids,-best,iteration,time.perf_counter()-process_start,states)
  print('DONE',seed,'elapsed',round(time.perf_counter()-process_start,2),'best',-best,'source_counts',np.bincount(src[bestids],minlength=4).tolist(),'checkpoint',p,flush=True)
 
-def validate(states,sites,sets=200):
- rng=np.random.default_rng(5501); t0=time.perf_counter(); n=len(states)
+def validate(states,sites,sets=200,candidate_ids=None):
+ rng=np.random.default_rng(5501); t0=time.perf_counter(); candidates=np.arange(len(states),dtype=np.int32) if candidate_ids is None else np.asarray(candidate_ids,np.int32); n=len(candidates)
  for k in range(sets):
-  ids=rng.choice(n,40,replace=False).astype(np.int32)
+  ids=rng.choice(candidates,40,replace=False).astype(np.int32)
   got=python_score_ids(ids,sites)
   x=states[ids].astype(np.float64).T.reshape(-1)
   want=float(U.fitness(x)[0])
@@ -258,11 +263,11 @@ def validate(states,sites,sets=200):
  print(f'OFFICIAL_PARITY {sets}/{sets} exact; seconds={time.perf_counter()-t0:.2f}',flush=True)
 
 if __name__=='__main__':
- ap=argparse.ArgumentParser(); ap.add_argument('--mode',choices=['validate','greedy','worker','bench'],required=True); ap.add_argument('--seed',type=int,default=0); ap.add_argument('--minutes',type=float,default=5.0); a=ap.parse_args()
+ ap=argparse.ArgumentParser(); ap.add_argument('--mode',choices=['validate','greedy','worker','bench'],required=True); ap.add_argument('--seed',type=int,default=0); ap.add_argument('--minutes',type=float,default=5.0); ap.add_argument('--group',choices=['current','expanded'],default='current'); a=ap.parse_args()
  if a.mode=='worker':
-  run_worker(a.seed,a.minutes,SCRIPT_START)
+  run_worker(a.seed,a.minutes,SCRIPT_START,a.group)
   raise SystemExit(0)
- st=time.perf_counter(); states,src,sites=load_pool(); print('POOL',len(states),'source counts',np.bincount(src,minlength=4).tolist(),'load_sec',time.perf_counter()-st,flush=True)
+ st=time.perf_counter(); states,src,sites,newids=load_pool(a.group); print('POOL',len(states),'source counts',np.bincount(src,minlength=4).tolist(),'load_sec',time.perf_counter()-st,flush=True)
  if a.mode=='validate': validate(states,sites)
  elif a.mode=='greedy':
   # Greedy build hard-stops before 5 minutes including initialization/compilation.
