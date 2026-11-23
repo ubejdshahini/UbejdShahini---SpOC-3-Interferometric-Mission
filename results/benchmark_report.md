@@ -341,3 +341,51 @@ Margins for best_x_robust.npy:
 
 - At 30 minutes the current-pool group led (best -1.8506841 versus -1.8423557). At 45 minutes the current-pool group still led (best -1.8506841 versus -1.8471148). Best overall vector is `dro40_longrun_best_-1.850684117.npy`; official `results/official_dro_40.py` returned **-1.8506841165972632**. Epoch fill sums are **1.8518738846, 1.8506841166, 1.8530636526** (epoch 2 weakest). Its 40 states came from **4 near-neutral, 28 wide, 8 cell-pair** candidates. The score remains 0.0693158834 short of -1.92.
 - Detailed minute logs: `search_log.txt`; 15-minute monitor summaries and flat-stop record: `longrun_monitor.log`; individual worker output/checkpoint files remain under `results/`.
+
+## DRO follow-up: pool, union, headroom and reheat (2026-11-23)
+
+All runs were capped at 10 minutes or less. The best vector is saved separately as `dro40_best_-1.887566924.npy`; the per-seed search checkpoint and complete 40-row leave-one-out analysis are also retained. No existing better vector was overwritten.
+
+### Earlier 57-minute run: curve and stop diagnostics
+
+The old worker logs captured score and move rate, but not acceptance counts. The logged temperature schedule reaches its floor of 0.0002; the exact historical acceptance rate cannot be recovered from those logs.
+
+| Seed | Last improvement (local time) | Best at 5 min | 10 min | 20 min | 30 min | 45 min |
+|---:|---|---:|---:|---:|---:|---:|
+| 0 | 12:50:04 | -1.847114812612 | -1.847114812612 | -1.847114812612 | -1.850684116597 | -1.850684116597 |
+| 1 | 12:26:04 | -1.836406900654 | -1.836406900654 | -1.836406900654 | -1.836406900654 | -1.836406900654 |
+| 2 | 12:26:04 | -1.842355740631 | -1.842355740631 | -1.842355740631 | -1.842355740631 | -1.842355740631 |
+| 3 | 13:02:04 | -1.830458060678 | -1.836406900654 | -1.842355740631 | -1.842355740631 | -1.847114812612 |
+| 4 | 12:33:04 | -1.841165972635 | -1.842355740631 | -1.842355740631 | -1.842355740631 | -1.842355740631 |
+
+At the 13:22:07 stop, every seed was at the 0.0002 temperature floor. Acceptance rate was not logged by that run.
+
+### Union re-optimization
+
+The 60 checkpoints from five seeds contained 324 unique satellite states. Adding the best full-pool single-swap state gave a 325-state union. Five 3-minute starts using SA plus ruin-and-recreate reached **-1.853063652588**, verified by the official evaluator. The best union set had 4 near-neutral, 27 wide, and 9 cell-pair satellites. Other seed scores were -1.842355740631, -1.842355740631, -1.847114812612, and -1.844735276621.
+
+### Fitted wide pool and 10-minute search
+
+A PCA coordinate box was fitted to the 237,540 all-three-time states, with velocities scaled by 10 before fitting. Uniform resampling inside that region kept **1,055,263 of 10,000,000** candidates (10.5526%); the earlier wide sampler's 0.034% yield is about 310 times lower. The resulting search pool had 1,525,747 candidates total, including the prior expanded pool. The fitted states had already passed the strict all-three-time crop used by the evaluator.
+
+The best of five 10-minute SA searches was seed 3 at **-1.887566924450**. Scores by seed were:
+
+| Seed | Best score | Moves/s at stop | Source counts (neutral, wide, cell-pair, fitted) |
+|---:|---:|---:|---|
+| 0 | -1.864961332540 | 60,271 | 1, 0, 2, 37 |
+| 1 | -1.875669244497 | 59,899 | 0, 0, 1, 39 |
+| 2 | -1.872099940512 | 60,266 | 0, 0, 2, 38 |
+| 3 | **-1.887566924450** | 60,158 | 0, 0, 2, 38 |
+| 4 | -1.873289708507 | 60,269 | 1, 0, 3, 36 |
+
+The five-seed spread was 0.022605591910. The best vector was verified exactly by `results/official_dro_40.py`: objective **-1.8875669244497324**, epoch fill sums **1.888756692445, 1.888756692445, 1.887566924450**. Epoch 3 is weakest. The -1.92 target is 0.032433075550 score units, or about 54.5 autocorrelation cells, away.
+
+### Headroom on the best vector
+
+The 40 leave-one-out contributions are in `dro40_headroom.csv`. Removing one satellite costs 70–134 cells at epoch 1, 74–134 at epoch 2, and 82–128 at epoch 3 (means 103.7, 103.65, and 104.7 cells). An exhaustive scan checked every candidate in the 1,525,747-state pool against all 40 one-satellite replacements. The best single-swap gain was **0 cells**; no one-satellite swap improved the best vector.
+
+### Reheat with multi-satellite moves
+
+Five independent 10-minute runs started from the same best fitted-pool vector. Each proposal replaced 2–4 satellites; temperature started at 0.02 and cooled to about 0.0124. All five stopped at **-1.887566924450**, with no improvement. At stop, acceptance ranged from 41.06% to 41.09%; throughput was about 19.8k multi-satellite proposals/s. Each final vector matched the official evaluator and retained the same epoch sums and source mix as the fitted-pool best.
+
+Logs and implementation files: `fitted_seed*.out`, `reheat_log.txt`, `reheat_seed*.out`, `swap_scan_*.out`, `generate_fitted_pool.py`, `reheat_dro40.py`, and `scan_dro40_swaps.py`.
