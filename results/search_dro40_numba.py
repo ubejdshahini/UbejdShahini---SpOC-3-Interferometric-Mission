@@ -1,0 +1,280 @@
+import argparse, glob, os, sys, time
+SCRIPT_START=time.perf_counter()
+from pathlib import Path
+import numpy as np
+from numba import njit
+sys.path.insert(0,str(Path(__file__).parent))
+import official_dro_40 as esa
+U=esa.udp; G=U.grid_size; K=2*G-1; DEN=K
+OUT=Path(__file__).parent; ST=np.asarray(U.stms,dtype=np.float64)
+PLANES=((0,1),(0,2),(1,2))
+
+@njit(cache=True)
+def _nz_add(lag,nz,t,pair,idx,delta):
+ old=lag[t,pair,idx]
+ lag[t,pair,idx]=old+delta
+ if old==0 and old+delta>0: nz[t,pair]+=1
+ elif old>0 and old+delta==0: nz[t,pair]-=1
+
+@njit(cache=True)
+def _change(occ,active,acount,lag,nz,t,pl,p,delta):
+ c=occ[t,pl,p]
+ if delta==1:
+  if c==0:
+   px=p//G; py=p%G; zidx=(G-1)*K+(G-1)
+   _nz_add(lag,nz,t,pl,zidx,1)
+   for k in range(acount[t,pl]):
+    q=active[t,pl,k]; qx=q//G; qy=q%G
+    dx=px-qx+G-1; dy=py-qy+G-1
+    _nz_add(lag,nz,t,pl,dx*K+dy,1)
+    _nz_add(lag,nz,t,pl,(2*(G-1)-dx)*K+(2*(G-1)-dy),1)
+   active[t,pl,acount[t,pl]]=p; acount[t,pl]+=1
+  occ[t,pl,p]=c+1
+ else:
+  if c==1:
+   px=p//G; py=p%G
+   for k in range(acount[t,pl]):
+    q=active[t,pl,k]
+    if q==p: continue
+    qx=q//G; qy=q%G
+    dx=px-qx+G-1; dy=py-qy+G-1
+    _nz_add(lag,nz,t,pl,dx*K+dy,-1)
+    _nz_add(lag,nz,t,pl,(2*(G-1)-dx)*K+(2*(G-1)-dy),-1)
+   zidx=(G-1)*K+(G-1); _nz_add(lag,nz,t,pl,zidx,-1)
+   for k in range(acount[t,pl]):
+    if active[t,pl,k]==p:
+     acount[t,pl]-=1; active[t,pl,k]=active[t,pl,acount[t,pl]]; break
+   occ[t,pl,p]=0
+  else: occ[t,pl,p]=c-1
+
+@njit(cache=True)
+def _apply(cand,sgn,occ,active,acount,lag,nz):
+ for t in range(3):
+  for pl in range(3):
+   point=int(cand[t,pl])
+   if point>=0: _change(occ,active,acount,lag,nz,t,pl,point,sgn)
+
+@njit(cache=True)
+def _score(lag,nz):
+ best=1e9; sums=np.empty(3,np.float64)
+ for t in range(3):
+  a=nz[t,0]/DEN/DEN; b=nz[t,1]/DEN/DEN; c=nz[t,2]/DEN/DEN
+  v=(a+b)+c; sums[t]=v
+  if v<best: best=v
+ return best,sums
+
+@njit(cache=True)
+def _init(ids,sites):
+ occ=np.zeros((3,3,G*G),np.int16); active=np.full((3,3,40),-1,np.int16); acount=np.zeros((3,3),np.int16)
+ lag=np.zeros((3,3,K*K),np.int16); nz=np.zeros((3,3),np.int32)
+ for cid in ids: _apply(sites[cid],1,occ,active,acount,lag,nz)
+ return occ,active,acount,lag,nz
+
+@njit(cache=True)
+def _greedy_round(sites,used,occ,active,acount,lag,nz):
+ bestid=-1; best=-1.0; bestsum=-1.0
+ for cid in range(sites.shape[0]):
+  if used[cid]: continue
+  _apply(sites[cid],1,occ,active,acount,lag,nz)
+  v,ss=_score(lag,nz); tsum=ss[0]+ss[1]+ss[2]
+  if v>best+1e-15 or (abs(v-best)<=1e-15 and tsum>bestsum): bestid=cid; best=v; bestsum=tsum
+  _apply(sites[cid],-1,occ,active,acount,lag,nz)
+ if bestid>=0:
+  _apply(sites[bestid],1,occ,active,acount,lag,nz); used[bestid]=True
+ return bestid,best
+
+@njit(cache=True)
+def _rng_seed(seed): np.random.seed(seed)
+
+@njit(cache=True)
+def _sa_batch(nmoves,sites,selected,used,occ,active,acount,lag,nz,current,temp,seed):
+ np.random.seed(seed)
+ accepted=0
+ for it in range(nmoves):
+  slot=np.random.randint(0,40); new=np.random.randint(0,sites.shape[0])
+  if used[new]: continue
+  old=selected[slot]
+  _apply(sites[old],-1,occ,active,acount,lag,nz); used[old]=False
+  _apply(sites[new],1,occ,active,acount,lag,nz); used[new]=True; selected[slot]=new
+  v,_=_score(lag,nz)
+  if v>=current or np.random.random()<np.exp(max(-80.0,(v-current)/temp)):
+   current=v; accepted+=1
+  else:
+   _apply(sites[new],-1,occ,active,acount,lag,nz); used[new]=False
+   _apply(sites[old],1,occ,active,acount,lag,nz); used[old]=True; selected[slot]=old
+ return current,accepted
+
+@njit(cache=True)
+def _ruin_once(sites,selected,used,occ,active,acount,lag,nz,current):
+ r=3+np.random.randint(0,6); utility=np.empty(40,np.float64)
+ for j in range(40):
+  cid=selected[j]; _apply(sites[cid],-1,occ,active,acount,lag,nz); v,_=_score(lag,nz); utility[j]=current-v; _apply(sites[cid],1,occ,active,acount,lag,nz)
+ order=np.argsort(utility); slots=order[:r].copy(); oldids=np.empty(r,np.int32)
+ for k in range(r):
+  slot=slots[k]; oldids[k]=selected[slot]; _apply(sites[oldids[k]],-1,occ,active,acount,lag,nz); used[oldids[k]]=False; selected[slot]=-1
+ newids=np.empty(r,np.int32); fillok=True
+ for k in range(r):
+  bestid=-1; best=-1.0; bestsum=-1.0
+  for cid in range(sites.shape[0]):
+   if used[cid]: continue
+   _apply(sites[cid],1,occ,active,acount,lag,nz); v,ss=_score(lag,nz); tsum=ss[0]+ss[1]+ss[2]
+   if v>best+1e-15 or (abs(v-best)<=1e-15 and tsum>bestsum): bestid=cid; best=v; bestsum=tsum
+   _apply(sites[cid],-1,occ,active,acount,lag,nz)
+  if bestid<0: fillok=False; break
+  newids[k]=bestid; _apply(sites[bestid],1,occ,active,acount,lag,nz); used[bestid]=True; selected[slots[k]]=bestid
+ v,_=_score(lag,nz)
+ if fillok and v>=current:
+  return v,True
+ # revert new additions and restore old selections
+ for k in range(r):
+  cid=selected[slots[k]]
+  if cid>=0: _apply(sites[cid],-1,occ,active,acount,lag,nz); used[cid]=False
+ for k in range(r):
+  selected[slots[k]]=oldids[k]; _apply(sites[oldids[k]],1,occ,active,acount,lag,nz); used[oldids[k]]=True
+ return current,False
+
+@njit(cache=True)
+def _sites_for(states,stms):
+ n=states.shape[0]; out=np.full((n,3,3),-1,np.int16)
+ for i in range(n):
+  for t in range(3):
+   xyz=np.empty(3,np.int16); valid=True
+   for a in range(3):
+    val=0.0
+    for j in range(6): val+=stms[t,a,j]*states[i,j]
+    if t>0: val=val/1.23
+    if val<=-1.0 or val>=1.0: valid=False
+    xyz[a]=int(val*G/2+G//2)
+   if valid:
+    out[i,t,0]=xyz[0]*G+xyz[1]; out[i,t,1]=xyz[0]*G+xyz[2]; out[i,t,2]=xyz[1]*G+xyz[2]
+ return out
+
+def load_pool():
+ a=np.load(OUT/'dro40_pool_3of3.npy').astype(np.float32); b=np.load(OUT/'dro40_pool_cell_pairs.npy').astype(np.float32)
+ states=np.concatenate((a,b))
+ src=np.concatenate((np.r_[np.zeros(228927,np.int8),np.ones(len(a)-228927,np.int8)],np.full(len(b),2,np.int8)))
+ incumbent=np.load(OUT/'dro40_best_parallel.npy').reshape(6,40).T.astype(np.float32)
+ keys={row.tobytes():i for i,row in enumerate(states)}; extras=[]
+ for row in incumbent:
+  key=row.tobytes()
+  if key not in keys:
+   keys[key]=len(states)+len(extras); extras.append(row)
+ if extras:
+  states=np.concatenate((states,np.asarray(extras,np.float32)))
+  src=np.r_[src,np.full(len(extras),3,np.int8)]
+ sites=_sites_for(states,ST[:,:3,:].copy())
+ valid=np.all(sites>=0,axis=(1,2)); states=states[valid]; src=src[valid]; sites=sites[valid]
+ return states,src,sites
+
+def counts_make():
+ return (np.zeros((3,3,G*G),np.int16),np.full((3,3,40),-1,np.int16),np.zeros((3,3),np.int16),np.zeros((3,3,K*K),np.int16),np.zeros((3,3),np.int32))
+
+def python_score_ids(ids,sites):
+ occ,act,ac,lag,nz=counts_make()
+ for cid in ids: _apply(sites[int(cid)],1,occ,act,ac,lag,nz)
+ return _score(lag,nz)[0]
+
+def greedy_start(states,src,sites,seconds=240):
+ n=len(states); used=np.zeros(n,np.bool_); ids=[]; occ,act,ac,lag,nz=counts_make(); start=time.perf_counter()
+ while len(ids)<40 and time.perf_counter()-start<seconds:
+  cid,_=_greedy_round(sites,used,occ,act,ac,lag,nz)
+  if cid<0: raise RuntimeError('pool exhausted in greedy build')
+  ids.append(cid); print('GREEDY',len(ids),round(time.perf_counter()-start,2),-float(_score(lag,nz)[0]),flush=True)
+ if len(ids)<40: raise TimeoutError(f'greedy incomplete after {time.perf_counter()-start:.1f}s')
+ return np.asarray(ids,np.int32)
+
+def checkpoint(seed,ids,score,iteration,elapsed,states):
+ ts=time.strftime('%Y%m%d_%H%M%S')
+ p=OUT/f'dro40_search_seed{seed}_best_{score:.9f}_{ts}_{iteration}.npz'
+ chosen=np.asarray(ids,np.int32); vec=states[chosen].astype(np.float64).T.reshape(-1)
+ np.savez(p,selected=chosen,vector=vec,score=float(score),iteration=int(iteration),elapsed=float(elapsed))
+ return p
+
+def best_checkpoint(seed):
+ paths=glob.glob(str(OUT/f'dro40_search_seed{seed}_best_*.npz'))
+ if not paths:return None
+ vals=[]
+ for p in paths:
+  z=np.load(p); vals.append((float(z['score']),p,z['selected'].copy(),int(z['iteration'])))
+ return min(vals,key=lambda x:x[0])
+
+def log_line(seed,elapsed,best,moves):
+ text=f'{time.strftime("%Y-%m-%d %H:%M:%S")} seed={seed} elapsed_min={elapsed/60:.2f} best={-best:.12f} moves_per_sec={moves:.2f}\n'
+ fd=os.open(OUT/'search_log.txt',os.O_APPEND|os.O_CREAT|os.O_WRONLY)
+ try: os.write(fd,text.encode('utf-8'))
+ finally: os.close(fd)
+ print(text.rstrip(),flush=True)
+
+def run_worker(seed,minutes,process_start):
+ states,src,sites=load_pool(); n=len(states)
+ # Warm JIT signatures before the bounded search clock; cached signatures make this quick after validation.
+ _rng_seed(seed); dummy=np.array([0],np.int32); occ,act,ac,lag,nz=counts_make(); _apply(sites[0],1,occ,act,ac,lag,nz); _score(lag,nz); _apply(sites[0],-1,occ,act,ac,lag,nz); ds=np.full((41,3,3),220,np.int16); di=np.arange(40,dtype=np.int32); du=np.zeros(41,np.bool_); du[di]=True; do,da,dc,dl,dn=_init(di,ds); _rng_seed(seed); _ruin_once(ds,di,du,do,da,dc,dl,dn,_score(dl,dn)[0])
+ cp=best_checkpoint(seed)
+ if cp:
+  _,path,selected,iteration=cp; print('RESUME',seed,path,'score',-python_score_ids(selected,sites),flush=True)
+  current=python_score_ids(selected,sites)
+ else:
+  shared=best_checkpoint(99) if seed!=99 else None
+  if shared:
+   _,path,selected,iteration=shared; print('WARM_START',seed,path,'score',-python_score_ids(selected,sites),flush=True)
+  else:
+   selected=np.load(OUT/'dro40_greedy_start.npy').astype(np.int32); iteration=0
+  current=python_score_ids(selected,sites)
+ occ,act,ac,lag,nz=_init(selected,sites); used=np.zeros(n,np.bool_); used[selected]=True
+ cur,_=_score(lag,nz); current=cur; best=cur; bestids=selected.copy(); t0=time.perf_counter(); deadline=process_start+max(0.0,minutes*60-2.0)
+ lastlog=0; lastcheckpoint=300; moves=0; accepted=0; temp=.003
+ while time.perf_counter()<deadline:
+  t=time.perf_counter(); elapsed=t-process_start
+  if elapsed-lastlog>=60:
+   log_line(seed,elapsed,best,moves/max(1e-9,t-t0)); lastlog=elapsed
+  # Do at least one ruin-and-recreate attempt before settling into swaps; avoid starting a long refill near the hard stop.
+  if iteration%2500==0 and deadline-time.perf_counter()>40:
+   v,ok=_ruin_once(sites,selected,used,occ,act,ac,lag,nz,current)
+   if ok: current=v
+   moves+=1; iteration+=1
+  else:
+   current,a=_sa_batch(1000,sites,selected,used,occ,act,ac,lag,nz,current,temp,seed+iteration)
+   moves+=1000; accepted+=a; iteration+=1000
+   now=_score(lag,nz)[0]
+   if now>best+1e-15: best=now; bestids=selected.copy()
+   temp=max(.0002,temp*.999)
+  now=_score(lag,nz)[0]
+  if now>best+1e-15: best=now; bestids=selected.copy()
+  elapsed=time.perf_counter()-process_start
+  if elapsed>=lastcheckpoint:
+   checkpoint(seed,bestids,-best,iteration,elapsed,states); lastcheckpoint+=300
+ if lastlog<minutes*60: log_line(seed,time.perf_counter()-process_start,best,moves/max(1e-9,time.perf_counter()-t0))
+ p=checkpoint(seed,bestids,-best,iteration,time.perf_counter()-process_start,states)
+ print('DONE',seed,'elapsed',round(time.perf_counter()-process_start,2),'best',-best,'source_counts',np.bincount(src[bestids],minlength=4).tolist(),'checkpoint',p,flush=True)
+
+def validate(states,sites,sets=200):
+ rng=np.random.default_rng(5501); t0=time.perf_counter(); n=len(states)
+ for k in range(sets):
+  ids=rng.choice(n,40,replace=False).astype(np.int32)
+  got=python_score_ids(ids,sites)
+  x=states[ids].astype(np.float64).T.reshape(-1)
+  want=float(U.fitness(x)[0])
+  if -got!=want: raise AssertionError(f'official parity failed set={k} incremental={got:.17g} official={want:.17g}')
+ print(f'OFFICIAL_PARITY {sets}/{sets} exact; seconds={time.perf_counter()-t0:.2f}',flush=True)
+
+if __name__=='__main__':
+ ap=argparse.ArgumentParser(); ap.add_argument('--mode',choices=['validate','greedy','worker','bench'],required=True); ap.add_argument('--seed',type=int,default=0); ap.add_argument('--minutes',type=float,default=5.0); a=ap.parse_args()
+ if a.mode=='worker':
+  run_worker(a.seed,a.minutes,SCRIPT_START)
+  raise SystemExit(0)
+ st=time.perf_counter(); states,src,sites=load_pool(); print('POOL',len(states),'source counts',np.bincount(src,minlength=4).tolist(),'load_sec',time.perf_counter()-st,flush=True)
+ if a.mode=='validate': validate(states,sites)
+ elif a.mode=='greedy':
+  # Greedy build hard-stops before 5 minutes including initialization/compilation.
+  if time.perf_counter()-st>240: raise TimeoutError('setup consumed greedy time budget')
+  ids=greedy_start(states,src,sites,seconds=min(240,300-(time.perf_counter()-st)))
+  score=python_score_ids(ids,sites); old=np.load(OUT/'dro40_best_parallel.npy').reshape(6,40).T.astype(np.float32)
+  # Retain the prior full vector if it is objectively better than the greedy construction.
+  old_ids=[]; lookup={row.tobytes():i for i,row in enumerate(states)}
+  for row in old: old_ids.append(lookup.get(row.tobytes(),-1))
+  if min(old_ids)>=0 and python_score_ids(np.array(old_ids,np.int32),sites)>score: ids=np.asarray(old_ids,np.int32); score=python_score_ids(ids,sites)
+  np.save(OUT/'dro40_greedy_start.npy',ids); print('GREEDY_DONE score',-score,'seconds',time.perf_counter()-st,flush=True)
+ elif a.mode=='bench':
+  ids=np.load(OUT/'dro40_greedy_start.npy'); used=np.zeros(len(states),np.bool_); used[ids]=True; occ,act,ac,lag,nz=_init(ids,sites); cur,_=_score(lag,nz); t0=time.perf_counter()
+  cur,accepted=_sa_batch(20000,sites,ids,used,occ,act,ac,lag,nz,cur,.003,a.seed)
+  dt=time.perf_counter()-t0; print('NUMBA_MOVES',20000,'seconds',dt,'moves_per_second',20000/dt,'accepted',accepted,flush=True)
