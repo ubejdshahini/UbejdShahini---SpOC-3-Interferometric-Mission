@@ -84,6 +84,40 @@ def _greedy_round(sites,used,occ,active,acount,lag,nz):
  return bestid,best
 
 @njit(cache=True)
+def _greedy_round_candidates(sites,candidates,used,occ,active,acount,lag,nz):
+ bestid=-1; best=-1.0; bestsum=-1.0
+ for jj in range(candidates.shape[0]):
+  cid=int(candidates[jj])
+  if used[cid]: continue
+  _apply(sites[cid],1,occ,active,acount,lag,nz); v,ss=_score(lag,nz); tsum=ss[0]+ss[1]+ss[2]
+  if v>best+1e-15 or (abs(v-best)<=1e-15 and tsum>bestsum):bestid=cid;best=v;bestsum=tsum
+  _apply(sites[cid],-1,occ,active,acount,lag,nz)
+ if bestid>=0:_apply(sites[bestid],1,occ,active,acount,lag,nz);used[bestid]=True
+ return bestid,best
+
+@njit(cache=True)
+def _ruin_once_candidates(sites,candidates,selected,used,occ,active,acount,lag,nz,current):
+ r=3+np.random.randint(0,6); utility=np.empty(40,np.float64)
+ for j in range(40):
+  cid=selected[j];_apply(sites[cid],-1,occ,active,acount,lag,nz);v,_=_score(lag,nz);utility[j]=current-v;_apply(sites[cid],1,occ,active,acount,lag,nz)
+ slots=np.argsort(utility)[:r].copy();oldids=np.empty(r,np.int32)
+ for k in range(r):
+  slot=slots[k];oldids[k]=selected[slot];_apply(sites[oldids[k]],-1,occ,active,acount,lag,nz);used[oldids[k]]=False;selected[slot]=-1
+ fillok=True
+ for k in range(r):
+  cid,_=_greedy_round_candidates(sites,candidates,used,occ,active,acount,lag,nz)
+  if cid<0:fillok=False;break
+  selected[slots[k]]=cid
+ v,_=_score(lag,nz)
+ if fillok and v>=current:return v,True
+ for k in range(r):
+  cid=selected[slots[k]]
+  if cid>=0:_apply(sites[cid],-1,occ,active,acount,lag,nz);used[cid]=False
+ for k in range(r):
+  selected[slots[k]]=oldids[k];_apply(sites[oldids[k]],1,occ,active,acount,lag,nz);used[oldids[k]]=True
+ return current,False
+
+@njit(cache=True)
 def _rng_seed(seed): np.random.seed(seed)
 
 @njit(cache=True)
@@ -151,17 +185,21 @@ def _sites_for(states,stms):
 
 def load_pool(group='current'):
  a=np.load(OUT/'dro40_pool_3of3.npy').astype(np.float32); b0=np.load(OUT/'dro40_pool_cell_pairs.npy').astype(np.float32)
- if group in ('expanded','fitted'):
+ if group in ('expanded','fitted','elite'):
   b1=np.load(OUT/'dro40_pool_cell_pairs_expanded.npy').astype(np.float32)
   b=np.concatenate((b0,b1)); newmask=np.r_[np.zeros(len(a)+len(b0),bool),np.ones(len(b1),bool)]
-  if group=='fitted':
+  if group in ('fitted','elite'):
    fit=np.load(OUT/'dro40_pool_fitted_1m.npy').astype(np.float32)
    b=np.concatenate((b,fit)); newmask=np.r_[newmask,np.zeros(len(fit),bool)]
+   if group=='elite':
+    elite=np.load(OUT/'dro40_pool_elite_3m.npy').astype(np.float32)
+    b=np.concatenate((b,elite)); newmask=np.r_[newmask,np.zeros(len(elite),bool)]
  else:
   b=b0; newmask=np.zeros(len(a)+len(b),bool)
  states=np.concatenate((a,b))
- if group=='fitted':
-  src=np.concatenate((np.r_[np.zeros(228927,np.int8),np.ones(len(a)-228927,np.int8)],np.full(len(b)-len(fit),2,np.int8),np.full(len(fit),3,np.int8)))
+ if group in ('fitted','elite'):
+  extra=len(elite) if group=='elite' else 0
+  src=np.concatenate((np.r_[np.zeros(228927,np.int8),np.ones(len(a)-228927,np.int8)],np.full(len(b)-len(fit)-extra,2,np.int8),np.full(len(fit),3,np.int8),np.full(extra,4,np.int8)))
  else:
   src=np.concatenate((np.r_[np.zeros(228927,np.int8),np.ones(len(a)-228927,np.int8)],np.full(len(b),2,np.int8)))
  incumbent=np.load(OUT/'dro40_best_parallel.npy').reshape(6,40).T.astype(np.float32)
@@ -209,9 +247,11 @@ def best_checkpoint(seed,group='current'):
   z=np.load(p); vals.append((float(z['score']),p,z['selected'].copy(),int(z['iteration'])))
  return min(vals,key=lambda x:x[0])
 
-def log_line(seed,group,elapsed,best,moves):
- text=f'{time.strftime("%Y-%m-%d %H:%M:%S")} seed={seed} group={group} elapsed_min={elapsed/60:.2f} best={-best:.12f} moves_per_sec={moves:.2f}\n'
- fd=os.open(OUT/'search_log.txt',os.O_APPEND|os.O_CREAT|os.O_WRONLY)
+def log_line(seed,group,elapsed,best,moves,temp=None,acceptance=None):
+ extra='' if temp is None else f' temp={temp:.8g} acceptance={acceptance:.6f}'
+ text=f'{time.strftime("%Y-%m-%d %H:%M:%S")} seed={seed} group={group} elapsed_min={elapsed/60:.2f} best={-best:.12f} moves_per_sec={moves:.2f}{extra}\n'
+ logpath=OUT/('elite_search_log.txt' if group=='elite' else 'search_log.txt')
+ fd=os.open(logpath,os.O_APPEND|os.O_CREAT|os.O_WRONLY)
  try: os.write(fd,text.encode('utf-8'))
  finally: os.close(fd)
  print(text.rstrip(),flush=True)
@@ -220,6 +260,8 @@ def run_worker(seed,minutes,process_start,group):
  states,src,sites,newids=load_pool(group); n=len(states)
  # Warm JIT signatures before the bounded search clock; cached signatures make this quick after validation.
  _rng_seed(seed); dummy=np.array([0],np.int32); occ,act,ac,lag,nz=counts_make(); _apply(sites[0],1,occ,act,ac,lag,nz); _score(lag,nz); _apply(sites[0],-1,occ,act,ac,lag,nz); ds=np.full((41,3,3),220,np.int16); di=np.arange(40,dtype=np.int32); du=np.zeros(41,np.bool_); du[di]=True; do,da,dc,dl,dn=_init(di,ds); _rng_seed(seed); _ruin_once(ds,di,du,do,da,dc,dl,dn,_score(dl,dn)[0])
+ if group=='elite':
+  dcand=np.arange(41,dtype=np.int32); _ruin_once_candidates(ds,dcand,di,du,do,da,dc,dl,dn,_score(dl,dn)[0])
  cp=best_checkpoint(seed,group)
  if cp:
   _,path,selected,iteration=cp; print('RESUME',seed,path,'score',-python_score_ids(selected,sites),flush=True)
@@ -228,35 +270,47 @@ def run_worker(seed,minutes,process_start,group):
   shared=best_checkpoint(99,group) if seed!=99 else None
   if shared:
    _,path,selected,iteration=shared; print('WARM_START',seed,path,'score',-python_score_ids(selected,sites),flush=True)
+  elif group=='elite':
+   vec=np.load(OUT/'dro40_best_-1.887566924.npy').astype(np.float32).reshape(6,40).T
+   lookup={row.tobytes():i for i,row in enumerate(states)}
+   selected=np.asarray([lookup[row.tobytes()] for row in vec],np.int32);iteration=0
   else:
    selected=np.load(OUT/'dro40_greedy_start.npy').astype(np.int32); iteration=0
   current=python_score_ids(selected,sites)
  occ,act,ac,lag,nz=_init(selected,sites); used=np.zeros(n,np.bool_); used[selected]=True
  cur,_=_score(lag,nz); current=cur; best=cur; bestids=selected.copy(); t0=time.perf_counter(); deadline=process_start+max(0.0,minutes*60-2.0)
- lastlog=0; lastcheckpoint=300; moves=0; accepted=0; temp=.003
+ lastlog=0; lastcheckpoint=300; moves=0; accepted=0; sa_proposals=0; temp=.003; rng=np.random.default_rng(seed+20261123)
  while time.perf_counter()<deadline:
   t=time.perf_counter(); elapsed=t-process_start
   if elapsed-lastlog>=60:
-   log_line(seed,group,elapsed,best,moves/max(1e-9,t-t0)); lastlog=elapsed
+   log_line(seed,group,elapsed,best,moves/max(1e-9,t-t0),temp,accepted/max(1,sa_proposals)); lastlog=elapsed
   # Do at least one ruin-and-recreate attempt before settling into swaps; avoid starting a long refill near the hard stop.
-  if iteration%2500==0 and n<500000 and deadline-time.perf_counter()>40:
+  if group=='elite' and (iteration==0 or (iteration-1)%200000==0) and deadline-time.perf_counter()>40:
+   shortlist=rng.integers(0,n,size=2048,dtype=np.int32)
+   v,ok=_ruin_once_candidates(sites,shortlist,selected,used,occ,act,ac,lag,nz,current)
+   if ok: current=v
+   moves+=1; iteration+=1
+  elif iteration%2500==0 and n<500000 and deadline-time.perf_counter()>40:
    v,ok=_ruin_once(sites,selected,used,occ,act,ac,lag,nz,current)
    if ok: current=v
    moves+=1; iteration+=1
   else:
+   if group=='elite':
+    elapsed_now=time.perf_counter()-process_start; frac=min(1.0,elapsed_now/(minutes*60.0)); temp=max(.0003,.003*(.1**frac))
    current,a=_sa_batch(1000,sites,selected,used,occ,act,ac,lag,nz,current,temp,seed+iteration)
-   moves+=1000; accepted+=a; iteration+=1000
+   moves+=1000; accepted+=a;sa_proposals+=1000; iteration+=1000
    now=_score(lag,nz)[0]
    if now>best+1e-15: best=now; bestids=selected.copy()
-   temp=max(.0002,temp*.999)
+   if group!='elite':temp=max(.0002,temp*.999)
   now=_score(lag,nz)[0]
   if now>best+1e-15: best=now; bestids=selected.copy()
   elapsed=time.perf_counter()-process_start
   if elapsed>=lastcheckpoint:
    checkpoint(seed,bestids,-best,iteration,elapsed,states,group); lastcheckpoint+=300
- if lastlog<minutes*60: log_line(seed,group,time.perf_counter()-process_start,best,moves/max(1e-9,time.perf_counter()-t0))
+ if lastlog<minutes*60: log_line(seed,group,time.perf_counter()-process_start,best,moves/max(1e-9,time.perf_counter()-t0),temp,accepted/max(1,sa_proposals))
  p=checkpoint(seed,bestids,-best,iteration,time.perf_counter()-process_start,states,group)
- print('DONE',seed,'elapsed',round(time.perf_counter()-process_start,2),'best',-best,'source_counts',np.bincount(src[bestids],minlength=4).tolist(),'checkpoint',p,flush=True)
+ vector=states[bestids].astype(np.float64).T.reshape(-1); official=float(U.fitness(vector)[0]); assert official==-best
+ print('DONE',seed,'elapsed',round(time.perf_counter()-process_start,2),'best',-best,'official',official,'epochs',_score(*_init(bestids,sites)[3:])[1].tolist(),'source_counts',np.bincount(src[bestids],minlength=5).tolist(),'moves_per_sec',moves/max(1,time.perf_counter()-t0),'acceptance',accepted/max(1,sa_proposals),'temp',temp,'checkpoint',p,flush=True)
 
 def validate(states,sites,sets=200,candidate_ids=None):
  rng=np.random.default_rng(5501); t0=time.perf_counter(); candidates=np.arange(len(states),dtype=np.int32) if candidate_ids is None else np.asarray(candidate_ids,np.int32); n=len(candidates)
@@ -269,7 +323,7 @@ def validate(states,sites,sets=200,candidate_ids=None):
  print(f'OFFICIAL_PARITY {sets}/{sets} exact; seconds={time.perf_counter()-t0:.2f}',flush=True)
 
 if __name__=='__main__':
- ap=argparse.ArgumentParser(); ap.add_argument('--mode',choices=['validate','greedy','worker','bench'],required=True); ap.add_argument('--seed',type=int,default=0); ap.add_argument('--minutes',type=float,default=5.0); ap.add_argument('--group',choices=['current','expanded','fitted'],default='current'); a=ap.parse_args()
+ ap=argparse.ArgumentParser(); ap.add_argument('--mode',choices=['validate','greedy','worker','bench'],required=True); ap.add_argument('--seed',type=int,default=0); ap.add_argument('--minutes',type=float,default=5.0); ap.add_argument('--group',choices=['current','expanded','fitted','elite'],default='current'); a=ap.parse_args()
  if a.mode=='worker':
   run_worker(a.seed,a.minutes,SCRIPT_START,a.group)
   raise SystemExit(0)

@@ -389,3 +389,100 @@ The 40 leave-one-out contributions are in `dro40_headroom.csv`. Removing one sat
 Five independent 10-minute runs started from the same best fitted-pool vector. Each proposal replaced 2–4 satellites; temperature started at 0.02 and cooled to about 0.0124. All five stopped at **-1.887566924450**, with no improvement. At stop, acceptance ranged from 41.06% to 41.09%; throughput was about 19.8k multi-satellite proposals/s. Each final vector matched the official evaluator and retained the same epoch sums and source mix as the fitted-pool best.
 
 Logs and implementation files: `fitted_seed*.out`, `reheat_log.txt`, `reheat_seed*.out`, `swap_scan_*.out`, `generate_fitted_pool.py`, `reheat_dro40.py`, and `scan_dro40_swaps.py`.
+
+## Halo preparation and elite-refit DRO follow-up (2026-11-23)
+
+### Halo evaluator comparison and diagnostics
+
+`official_halo_40.py` and `official_dro_40.py` share the same STM construction, formation propagation, cropping, grid projection, autocorrelation, and fitness implementation. Their active problem configuration differs: DRO has its own reference initial condition and period 2.6905181697222775; Halo uses initial state `[1.0829551779304256, -6.92328e-27, -0.20231744561698364, 9.78888e-15, -0.20102644884016105, 2.47449e-14]` and period 2.383491010514447. Both use 40 satellites, 21-cell grids, three observations at 0, one period, and two periods, mu 0.01215058560962404, state scale 1e-4, and inflation 1.23.
+
+The one-period Halo monodromy matrix is the STM at observation 1. Its eigenvalues are **0.9999592044, 1.0000407973, 0.8399574742, 1.1905364625, and -0.6776971256 ± 0.7353411493i**. The near-unit real pair supplies a nearly neutral direction. The position map is linear in the six-component initial relative state because propagation is `Phi(t) * dx0`; a batched versus direct calculation over 1,000 random states differed by at most 4.27e-14 in normalized coordinates.
+
+On a 5M draw for each distribution, the near-neutral sampler (coefficients in the near-unit eigenspace, scaled to the decision bounds) kept **5,000,000/5,000,000** inside at all three observations. Wide sampling (uniform position and velocity genes over their bounds) kept **88/5,000,000 (0.00176%)** at all three observations and **3,186/5,000,000 (0.06372%)** at two or more. An independent scorer matching the official grid conversion and correlation path agreed exactly with `official_halo_40.py` on **200/200 random 40-satellite sets**.
+
+### Search ideas 2b and 2c
+
+- **2b, target empty lag cells:** At the current weakest observation, enumerate missing 2D autocorrelation difference vectors in each projection. Choose a target grid cell pair that realizes a missing lag, then use the observation STM to solve for an initial state that places a satellite at the target cell. Keep only states satisfying bounds and all-time crops, and rank by the exact worst-epoch objective. This focuses candidate generation on complementing the current set instead of sampling the full state volume.
+- **2c, refine around cell transitions:** The objective is constant within each grid-cell assignment, so a local gradient is zero almost everywhere. Use the observation STM to map initial-state perturbations into cell coordinates, then try perturbations at 0.1, 0.25, 0.5, 1, and 2 local cell widths along the strongest mapped directions and boundary normals. Score each perturbation with the exact evaluator; favor moves that cross a useful boundary while keeping the other observations in-grid. Neither 2b nor 2c was run in this turn.
+
+The earlier reheat run’s rate dropped from about 65k one-satellite proposals/s to about 20k multi-satellite proposals/s because each reheat proposal changed 2–4 satellites, requiring several incremental removals/additions and an objective evaluation, plus rollback when rejected. In satellite-change equivalents, 20k proposals/s is roughly 60k changes/s. The larger elite pool also increases random memory access; the new one-satellite search measured about 43k–50k proposals/s.
+
+### Earlier fitted-pool run score curves
+
+| Seed | 2 min | 5 min | 8 min | 10 min |
+|---:|---:|---:|---:|---:|
+| 0 | -1.860202260559 | -1.863771564545 | -1.864961332540 | -1.864961332540 |
+| 1 | -1.854253420583 | -1.867340868531 | -1.873289708507 | -1.875669244497 |
+| 2 | -1.864961332540 | -1.868530636526 | -1.872099940512 | -1.872099940512 |
+| 3 | -1.849494348602 | -1.868530636526 | -1.885187388459 | -1.887566924450 |
+| 4 | -1.860202260559 | -1.867340868531 | -1.872099940512 | -1.873289708507 |
+
+### Elite PCA pool and 10-minute search
+
+The elite PCA fit used the 200 satellites in the five final fitted-pool best sets (200 unique states). From 50,000,000 draws, **6,841,919** states passed all three-time crops, a **13.6838% yield**. Stored 3,100,000 new candidates in `dro40_pool_elite_3m.npy`, preserving the existing fitted pool. The combined pool had **4,625,747** states and matched the official DRO evaluator exactly on **200/200 random 40-satellite sets**.
+
+Five 10-minute seeds started from the best vector, used one-satellite SA proposals cooled from 0.003 to about 0.0003, and ran sampled greedy ruin-and-recreate using a 2,048-candidate shortlist. Scores at minutes 2, 5, 8, and 10 were unchanged for all seeds:
+
+| Seed | 2 min | 5 min | 8 min | 10 min | Final acceptance | Final temperature | Moves/s |
+|---:|---:|---:|---:|---:|---:|---:|---:|
+| 0 | -1.887566924450 | -1.887566924450 | -1.887566924450 | -1.887566924450 | 0.5385% | 0.000302328 | 49,706 |
+| 1 | -1.887566924450 | -1.887566924450 | -1.887566924450 | -1.887566924450 | 0.5307% | 0.000302329 | 49,603 |
+| 2 | -1.887566924450 | -1.887566924450 | -1.887566924450 | -1.887566924450 | 0.5323% | 0.000302323 | 49,291 |
+| 3 | -1.887566924450 | -1.887566924450 | -1.887566924450 | -1.887566924450 | 0.5394% | 0.000302313 | 49,623 |
+| 4 | -1.887566924450 | -1.887566924450 | -1.887566924450 | -1.887566924450 | 0.5297% | 0.000302329 | 49,666 |
+
+All five final vectors were checked against `results/official_dro_40.py`. They retain epoch fill sums **1.888756692445, 1.888756692445, 1.887566924450** and source mix **2 cell-pair, 38 fitted-pool**. No seed was still improving at minute 10, so these results do not call for a 30-minute extension.
+
+Logs and scripts: `halo_diagnostics.py`, `halo_pool_near_neutral_5m.npy`, `halo_pool_wide_5m.npy`, `generate_elite_pool.py`, `dro40_pool_elite_3m.npy`, `elite_search_log.txt`, and `elite_seed*.out`.
+
+## HALO pool and search (2026-11-23)
+
+### Pool preparation
+
+The official Halo and DRO evaluators use the same propagation, grid, and objective implementation; the reference orbit and period differ. The Halo period is 2.383491010514447. The one-period monodromy eigenvalues are 0.9999592044090274, 1.0000407972512324, 0.8399574741899789, 1.19053646253749, and -0.6776971256279954 ± 0.7353411493419575i. The three observation positions are linear in the initial state through the state transition matrices; direct and batched propagation agreed to 4.3e-14 maximum absolute error on 1,000 random states.
+
+Near-neutral sampling produced 5,000,000/5,000,000 states in-grid at all epochs. Wide sampling yielded 88/5,000,000 in-grid at all epochs (0.00176%); an additional 50,000,000 draws yielded 803 (0.001606%). The combined unique wide pool has 891 states. Fitting a 6D PCA region to the near-neutral and wide hits, then drawing 20,000,000 samples, produced 1,831,004 all-epoch in-grid states (9.15502%). The combined search pool was deduplicated by site signature to 1,820,064 entries: 398 near-neutral, 891 wide, and 1,818,775 fitted-PCA.
+
+Distinct grid cells covered per plane at epochs 0/1/2 (plane order XY, XZ, YZ):
+
+- Near-neutral (5,000,000 states): [31,3,31] / [25,4,25] / [25,4,25].
+- Wide (891 states): [376,296,294] / [377,87,296] / [378,239,242].
+- Fitted PCA (1,831,004 states): [441,418,425] / [441,123,378] / [441,365,354].
+
+Greedy 40-satellite true-objective scores were -0.07317073170731705 for near-neutral, -1.399762046400952 for wide, and -1.4616299821534802 for fitted PCA. Near-neutral was evaluated on its deduplicated 20,000-state shortlist (111 unique site signatures); the other greedy scores used their pools (fitted PCA on a 20,000-signature shortlist).
+
+The 200-random-set exact-match test passed 200/200 for new Halo pool states against `official_halo_40.py`. A separate incremental compiled-objective test on fitted-PCA states also passed 200/200. The evaluator comparison uses exact floating-point equality.
+
+### Fresh-start quick search (5 seeds × 5 min)
+
+Each seed built a fresh greedy start, then used ruin-and-recreate and SA cooled from 0.003 to 0.0003. Best scores and source counts [near-neutral, wide, fitted PCA]:
+
+- Seed 0: -1.544913741820345; [0,0,40].
+- Seed 1: -1.544913741820345; [0,0,40].
+- Seed 2: -1.549672813801309; [0,0,40].
+- Seed 3: -1.542534205830; [0,0,40].
+- Seed 4: -1.527067221892; [0,1,39].
+
+All quick-run bests were checked with the official evaluator. The best was below -1.0, so the authorized 30-minute run proceeded.
+
+### 30-minute Halo run (5 seeds)
+
+The run used the combined pool, per-minute flushed logging, resumable per-seed checkpoints every five minutes, and a two-second reserve. Score checkpoints (lower is better):
+
+| Seed | 5 min | 10 min | 20 min | 30 min |
+|---:|---:|---:|---:|---:|
+| 0 | -1.544913741820 | -1.544913741820 | -1.553242117787 | -1.559190957763 |
+| 1 | -1.544913741820 | -1.544913741820 | -1.546103509816 | -1.560380725758 |
+| 2 | -1.549672813801 | -1.549672813801 | -1.552052349792 | -1.565139797739 |
+| 3 | -1.542534205830 | -1.542534205830 | -1.575847709697 | **-1.580606781678** |
+| 4 | -1.527067221892 | -1.527067221892 | -1.562760261749 | -1.566329565735 |
+
+Final per-epoch fill sums (epochs 0/1/2), source mix [near-neutral, wide, fitted PCA], and official score:
+
+- Seed 0: [1.559190957763, 1.559190957763, 1.561570493754]; [0,0,40]; -1.559190957763.
+- Seed 1: [1.577037477692, 1.560380725758, 1.560380725758]; [0,0,40]; -1.560380725758.
+- Seed 2: [1.586555621654, 1.565139797739, 1.567519333730]; [0,0,40]; -1.565139797739.
+- Seed 3: [1.600832837597, 1.580606781678, 1.582986317668]; [0,0,40]; **-1.580606781678**.
+- Seed 4: [1.572278405711, 1.566329565735, 1.569898869720]; [0,0,40]; -1.566329565735.
+
+The best seed is 0.010606781678 past the -1.57 target. All five final checkpoints independently matched `official_halo_40.py` exactly. The seeds continued improving into the final minutes, so the all-seeds-flat-for-15-minutes stop condition did not occur. Best vectors and pool artifacts were saved as separate files; no better vector was overwritten. Logs are in `results/halo30_log.txt`; the search implementation is `results/search_halo40.py`.
