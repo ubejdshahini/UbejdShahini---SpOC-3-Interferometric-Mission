@@ -486,3 +486,29 @@ Final per-epoch fill sums (epochs 0/1/2), source mix [near-neutral, wide, fitted
 - Seed 4: [1.572278405711, 1.566329565735, 1.569898869720]; [0,0,40]; -1.566329565735.
 
 The best seed is 0.010606781678 past the -1.57 target. All five final checkpoints independently matched `official_halo_40.py` exactly. The seeds continued improving into the final minutes, so the all-seeds-flat-for-15-minutes stop condition did not occur. Best vectors and pool artifacts were saved as separate files; no better vector was overwritten. Logs are in `results/halo30_log.txt`; the search implementation is `results/search_halo40.py`.
+
+## Final vectors and Halo continuation (2026-11-24)
+
+### Saved final vectors
+
+Saved flat JSON arrays and Python-list TXT files in `results/final/`. TXT serialization uses Python `repr()`; JSON uses round-trip float precision. Reloading both formats reproduced each original float64 vector exactly, and the reloaded vectors passed their official evaluators:
+
+- Beginner: 30 values; `results/esa_evaluation.py` score -0.142857142857143.
+- DRO: 240 values; `results/official_dro_40.py` score -1.887566924449732.
+- Halo: 240 values; `results/official_halo_40.py` score -1.580606781677573.
+
+`results/final/README.md` documents the six contiguous decision-vector blocks: all dx values, then dy, dz, dvx, dvy, and dvz, grouped by satellite within each block.
+
+### Halo continuation and flat-stop
+
+Resumed all five seeds from their best saved checkpoints. Resume selection was adjusted so equal-score checkpoints select the greatest elapsed time; this prevented seed 0 from repeating time from an older tied checkpoint. Each seed ran about 20 minutes more, stopping when all five had been flat for 20 minutes, before the authorized 60-minute continuation cap. Scores did not improve during continuation. At stop, best scores were:
+
+| Seed | Best score | Total elapsed in run | Official verification |
+|---:|---:|---:|---|
+| 0 | -1.559190957763 | 50 min | exact match |
+| 1 | -1.560380725758 | 50 min | exact match |
+| 2 | -1.565139797739 | 50 min | exact match |
+| 3 | **-1.580606781678** | 50 min | exact match |
+| 4 | -1.566329565735 | 50 min | exact match |
+
+The 15-minute progress report showed the same five scores. All preserved best checkpoints were independently checked against `results/official_halo_40.py`. Per-minute logs are in `results/halo30_log.txt`; continuation stdout and stderr are in `results/halo60_seed*.out` and `results/halo60_seed*.err`. All workers were stopped after the flat rule triggered.

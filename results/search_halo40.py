@@ -41,7 +41,9 @@ def worker(seed,minutes,runname,resume=False):
   import glob
   paths=glob.glob(str(O/f'halo_{runname}_seed{seed}_best_*.npz'))
   if paths:
-   cp=min(paths,key=lambda p:float(np.load(p)['score']));z=np.load(cp);ids=z['selected'].astype(np.int32);iteration=int(z['iteration']);elapsed_offset=float(z['elapsed']);print('RESUME',seed,Path(cp).name,'score',float(z['score']),'elapsed',elapsed_offset,flush=True)
+   # Among equal best scores, resume from the checkpoint with the greatest
+   # elapsed search time so continuation does not repeat already completed time.
+   cp=min(paths,key=lambda p:(float(np.load(p)['score']),-float(np.load(p)['elapsed'])));z=np.load(cp);ids=z['selected'].astype(np.int32);iteration=int(z['iteration']);elapsed_offset=float(z['elapsed']);print('RESUME',seed,Path(cp).name,'score',float(z['score']),'elapsed',elapsed_offset,flush=True)
   else:ids=greedy_fresh(seed,states,sites,src)
  else:ids=greedy_fresh(seed,states,sites,src)
  occ,act,acount,lag,nz=s._init(ids,sites);used=np.zeros(n,bool);used[ids]=True;cur,_=s._score(lag,nz);best=cur;bestids=ids.copy()
