@@ -1,0 +1,8 @@
+Traceback (most recent call last):
+  File "C:\Users\Admin\Documents\GitHub\UbejdShahini---SpOC-3-Interferometric-Mission\results\search_halo_v2.py", line 87, in <module>
+    print('RESULT',run(a.seed,a.minutes,a.runname,a.tiebreak,poolfile=a.poolfile),flush=True)
+                   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\Admin\Documents\GitHub\UbejdShahini---SpOC-3-Interferometric-Mission\results\search_halo_v2.py", line 81, in run
+    v=states[bestids].astype(float).T.reshape(-1);official=float(U.fitness(v)[0]);assert official==-best1
+                                                                                         ^^^^^^^^^^^^^^^^
+AssertionError
