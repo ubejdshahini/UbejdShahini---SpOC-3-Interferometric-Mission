@@ -81,14 +81,14 @@ def run(seed,minutes,name,tie=False,poolfile='halo_search_states_unique.npy',sta
     if old is not None:
         assert c==int(old['cells']) and (not tie or t==int(old['tie_cells']))
         old_official=float(U.fitness(old['vector'])[0]);assert abs(float(old['score'])-old_official)<1e-12 and round(abs(old_official)*DEN)==int(old['cells'])
-    bc,bt=c,t;bestids=ids.copy();props=accepted=0;lastimp=0.;start=time.perf_counter();lastlog=start;lastcp=0.
+    bc,bt=c,t;bestids=ids.copy();props=accepted=0;lastimp=0.;start=time.perf_counter();lastlog=start;lastcp=0.;temp=.001;elapsed=0.
     # Compile move updater before timed loop.
     did=ids.copy();du=used.copy();oo,aa,ac0,ll,nn=s._init(did,sites);dc,dt=metrics(ll,nn,tie);propose(sites,did,du,oo,aa,ac0,ll,nn,dc,dt,.001,seed+3,tie)
     while time.perf_counter()-start < minutes*60-2:
-        elapsed=elapsed0+time.perf_counter()-start;frac=elapsed/max(minutes*60+elapsed0,1);temp=max(.0003,.001*(.3**frac))
+        elapsed=time.perf_counter()-start;frac=elapsed/max(minutes*60,1);temp=max(.0003,.001*(.3**frac))
         nc,nt,ok=propose(sites,ids,used,occ,act,ac,lag,nz,c,t,temp,seed+props+17,tie);props+=1;accepted+=int(ok);c,t=nc,nt
         if better(c,t,bc,bt,tie):bc,bt=c,t;bestids=ids.copy();lastimp=elapsed
-        now=time.perf_counter();elapsed=elapsed0+now-start
+        now=time.perf_counter();elapsed=now-start
         if now-lastlog>=60:
             log(O/f'{name}_log.txt',seed,elapsed,-bc/DEN,props/max(now-start,1e-9),accepted,props,temp,bt,lastimp);lastlog=now
         if elapsed-lastcp>=cpsec:
@@ -97,13 +97,13 @@ def run(seed,minutes,name,tie=False,poolfile='halo_search_states_unique.npy',sta
             if better(bc,bt,*oldkey,tie) or (bc,bt)==oldkey:
                 if better(bc,bt,*oldkey,tie):atomic_checkpoint(name,seed,states,bestids,bc,bt,elapsed,props,tie)
             lastcp=elapsed
-    elapsed=elapsed0+time.perf_counter()-start
+    elapsed=time.perf_counter()-start
     official=float(U.fitness(states[bestids].astype(float).T.reshape(-1))[0]);assert abs(-bc/DEN-official)<1e-12 and round(abs(official)*DEN)==bc
     paths=cp_paths(name,seed);oldkey=max(((int(np.load(p)['cells']),int(np.load(p)['tie_cells']) if tie else 0) for p in paths),default=(-1,-1))
     if better(bc,bt,*oldkey,tie) or not paths:out=atomic_checkpoint(name,seed,states,bestids,bc,bt,elapsed,props,tie)
     else:out=max(paths,key=lambda p:(int(np.load(p)['cells']),int(np.load(p)['tie_cells']) if tie else 0))
-    log(O/f'{name}_log.txt',seed,elapsed,-bc/DEN,props/max(elapsed-elapsed0,1e-9),accepted,props,temp,bt,lastimp)
-    return dict(seed=seed,score=official,cells=bc,tie_cells=bt,accepted=accepted,proposals=props,pps=props/max(elapsed-elapsed0,1e-9),last_improve_min=lastimp/60,file=Path(out).name)
+    log(O/f'{name}_log.txt',seed,elapsed,-bc/DEN,props/max(elapsed,1e-9),accepted,props,temp,bt,lastimp)
+    return dict(seed=seed,score=official,cells=bc,tie_cells=bt,accepted=accepted,proposals=props,pps=props/max(elapsed,1e-9),last_improve_min=lastimp/60,file=Path(out).name)
 
 if __name__=='__main__':
     p=argparse.ArgumentParser();p.add_argument('--seed',type=int,required=True);p.add_argument('--minutes',type=float,default=2);p.add_argument('--runname',default='halo_v2_smoke');p.add_argument('--tiebreak',action='store_true');p.add_argument('--resume',action='store_true');p.add_argument('--start-npz');p.add_argument('--poolfile',default='halo_search_states_unique.npy');p.add_argument('--checkpoint-sec',type=float,default=300);a=p.parse_args();print('RESULT',run(a.seed,a.minutes,a.runname,a.tiebreak,a.poolfile,a.start_npz,a.resume,a.checkpoint_sec),flush=True)
