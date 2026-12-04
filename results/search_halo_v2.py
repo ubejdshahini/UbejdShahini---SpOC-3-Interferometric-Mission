@@ -66,6 +66,9 @@ def log(path,seed,elapsed,score,pps,accepted,props,temp,tie,lastimp):
           f'temp={temp:.8g} tiebreak_cells={tie} last_improvement_min={lastimp/60:.2f}\n')
     with open(path,'a',encoding='utf-8') as f:f.write(line);f.flush();os.fsync(f.fileno())
 
+def log_path(name,seed):
+    return O/(f'halo_v2_log_seed{seed}.txt' if name.startswith('halo_v2') else f'{name}_log.txt')
+
 def run(seed,minutes,name,tie=False,poolfile='halo_search_states_unique.npy',start_npz=None,resume=False,cpsec=300):
     states=np.load(O/poolfile);sites=np.load(O/'halo_search_sites_unique.npy');n=len(states);old=None;elapsed0=0.
     if resume:
@@ -84,13 +87,14 @@ def run(seed,minutes,name,tie=False,poolfile='halo_search_states_unique.npy',sta
     bc,bt=c,t;bestids=ids.copy();props=accepted=0;lastimp=0.;start=time.perf_counter();lastlog=start;lastcp=0.;temp=.001;elapsed=0.
     # Compile move updater before timed loop.
     did=ids.copy();du=used.copy();oo,aa,ac0,ll,nn=s._init(did,sites);dc,dt=metrics(ll,nn,tie);propose(sites,did,du,oo,aa,ac0,ll,nn,dc,dt,.001,seed+3,tie)
+    log(log_path(name,seed),seed,0.,-bc/DEN,0.,0,0,temp,bt,0.)
     while time.perf_counter()-start < minutes*60-2:
         elapsed=time.perf_counter()-start;frac=elapsed/max(minutes*60,1);temp=max(.0003,.001*(.3**frac))
         nc,nt,ok=propose(sites,ids,used,occ,act,ac,lag,nz,c,t,temp,seed+props+17,tie);props+=1;accepted+=int(ok);c,t=nc,nt
         if better(c,t,bc,bt,tie):bc,bt=c,t;bestids=ids.copy();lastimp=elapsed
         now=time.perf_counter();elapsed=now-start
         if now-lastlog>=60:
-            log(O/f'{name}_log.txt',seed,elapsed,-bc/DEN,props/max(now-start,1e-9),accepted,props,temp,bt,lastimp);lastlog=now
+            log(log_path(name,seed),seed,elapsed,-bc/DEN,props/max(now-start,1e-9),accepted,props,temp,bt,lastimp);lastlog=now
         if elapsed-lastcp>=cpsec:
             paths=cp_paths(name,seed)
             oldkey=max(((int(np.load(p)['cells']),int(np.load(p)['tie_cells']) if tie else 0) for p in paths),default=(-1,-1))
@@ -102,7 +106,7 @@ def run(seed,minutes,name,tie=False,poolfile='halo_search_states_unique.npy',sta
     paths=cp_paths(name,seed);oldkey=max(((int(np.load(p)['cells']),int(np.load(p)['tie_cells']) if tie else 0) for p in paths),default=(-1,-1))
     if better(bc,bt,*oldkey,tie) or not paths:out=atomic_checkpoint(name,seed,states,bestids,bc,bt,elapsed,props,tie)
     else:out=max(paths,key=lambda p:(int(np.load(p)['cells']),int(np.load(p)['tie_cells']) if tie else 0))
-    log(O/f'{name}_log.txt',seed,elapsed,-bc/DEN,props/max(elapsed,1e-9),accepted,props,temp,bt,lastimp)
+    log(log_path(name,seed),seed,elapsed,-bc/DEN,props/max(elapsed,1e-9),accepted,props,temp,bt,lastimp)
     return dict(seed=seed,score=official,cells=bc,tie_cells=bt,accepted=accepted,proposals=props,pps=props/max(elapsed,1e-9),last_improve_min=lastimp/60,file=Path(out).name)
 
 if __name__=='__main__':

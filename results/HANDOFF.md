@@ -73,3 +73,22 @@ Evaluation is about 5 ms per candidate with the official code.
 
 ## Status
 No run is active. The 90-minute Halo v2 run was NOT started.
+## Launcher and verifier handoff (2026-12-03)
+
+The 90-minute Halo v2 run is **NOT STARTED**. The launcher was tested in its 30-second dry-run mode: it launched all five workers, wrote one flushed startup line per seed, had empty stderr files, and stopped all workers. The `spoc3` environment Python path is selected from `CONDA_PREFIX` (with this machine's environment path as fallback). The verifier was run successfully and selected the prior best checkpoint at 2,657 weakest-epoch cells, official score -1.5806067816775728.
+
+To start from an activated `spoc3` PowerShell terminal in the repository root:
+
+```powershell
+.\results\run_halo_v2.ps1
+```
+
+Seeds 0 and 1 start from their best legacy checkpoints on the existing pool unless a v2 checkpoint exists to resume. Seeds 2 and 3 start fresh; seed 4 starts fresh with `--tiebreak`. The elite PCA refit was skipped as requested; the existing validated Halo site-signature pool is used. Each worker writes flushed metrics to `results/halo_v2_log_seed<N>.txt`, checkpoints every five minutes using atomic writes and strict integer-cell improvement, and can resume from its v2 checkpoints. The launcher monitors scores and stops the workers if every seed has been flat for 20 minutes.
+
+After the run, verify the best checkpoint with:
+
+```powershell
+python .\results\verify_halo_best.py
+```
+
+The launcher dry run and verifier are confirmed working. Search v2's earlier parity/resume smoke checks are documented above; the full requested plain/tiebreak smoke matrix was not completed before this handoff. The long run remains user-started and must not be assumed to have run.

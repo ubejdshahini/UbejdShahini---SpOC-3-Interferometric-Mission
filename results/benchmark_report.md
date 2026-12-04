@@ -512,3 +512,25 @@ Resumed all five seeds from their best saved checkpoints. Resume selection was a
 | 4 | -1.566329565735 | 50 min | exact match |
 
 The 15-minute progress report showed the same five scores. All preserved best checkpoints were independently checked against `results/official_halo_40.py`. Per-minute logs are in `results/halo30_log.txt`; continuation stdout and stderr are in `results/halo60_seed*.out` and `results/halo60_seed*.err`. All workers were stopped after the flat rule triggered.
+
+## DRO fitted-pool baseline (2026-12-04)
+
+Ran two batches of five fresh 10-minute seeds using `search_dro40_numba.py --group fitted`. The loaded pool contained 1,525,747 valid states; fitted-PCA yield is 10.5% as measured in the earlier pool generation. Across seeds 20–29, best score was -1.893515764426 and median was -1.872694824509. Last logged improvements ranged from minute 5 to the 9.97-minute final log; several seeds were improving at cutoff. Every worker emitted an official-score verification in its DONE line. No existing best was replaced.
+
+## DRO experiment A: local perturbation pool (2026-12-04)
+
+Perturbed 200 satellites collected from the five best DRO sets plus 100,000 random in-grid fitted-pool states. Gaussian noise was applied in scaled coordinates (velocity coordinates scaled by 10) at sigma 0.0001/0.0003/0.001/0.003. All-three-epoch yield by scale was: sigma 0.0001, 99,120/100,200 (98.9222%); 0.0003, 97,221/100,200 (97.0270%); 0.001, 90,406/100,200 (90.2255%); 0.003, 73,142/100,200 (72.9960%). The merged loader pool was 4,985,636 states. Exact incremental parity against `official_dro_40.py` passed 200/200. Five 10-minute seeds scored -1.857822724569, -1.859012492564, -1.873289708507, -1.875669244497, and -1.863771564545; best -1.875669244497, median -1.863771564545. Last logged improvement times were minutes 7, 9.97, 9.97, 8, and 9.97. All five workers verified their final vector with the official evaluator.
+
+### DRO experiment B: multi-cluster Gaussian pool (2026-12-04)
+
+`scikit-learn` was unavailable in `spoc3` (`ModuleNotFoundError`), so used NumPy Lloyd k-means (k=10, 100,000 fitted-pool training states, 30 iterations) and fit a Gaussian per cluster. The 20M draw produced 13,077,035 all-three-epoch candidates (65.3852% yield) before deduplication. Candidate pool is float32. Exact-match and search remain to be completed.
+
+### DRO experiment B: multi-cluster result (2026-12-04)
+
+NumPy k-means with 10 clusters generated 13,077,035 all-three-epoch valid candidates from 20M draws (65.3852% yield); 200/200 random-set incremental parity checks passed. However, the five-worker search on the 18,678,693-state merged pool did not complete: workers encountered `LLVM ERROR: Unable to allocate section memory!` and `out of memory` during large concurrent pool loads. The incomplete search scores are not reported as a seed batch. All workers were stopped. The scikit-learn attempt also failed because the package is not installed; NumPy k-means was used for pool generation.
+
+## DRO search update (2026-12-04)
+
+Best verified DRO vector from today's baseline is `results/dro40_fitted_seed25_best_-1.893515764_20261204_001606_32181000.npz`: official score -1.893515764425937, corresponding to 3,183 weakest-epoch cells. It is saved as `results/final/dro_best.json` and `results/final/dro_best.txt`; both reloads pass `official_dro_40.py` and match the score within 1e-12. The previous final vector was preserved as `dro_prev_-1.887567.json/.txt`.
+
+Baseline: ten fresh seeds on the 1,525,747-state fitted pool; best -1.893515764426, median -1.872694824509. Local perturbation: best -1.875669244497, median -1.863771564545, worse than the baseline median; scale yields are recorded in the preceding local-pool section. Multi-cluster: 20M samples yielded 13,077,035 all-epoch candidates (65.3852%), and 200/200 parity passed, but concurrent search failed from memory exhaustion at the 18.68M merged pool; no completed seed scores. A targeted pool was generated (3,471,056 bytes; 200/200 parity passed), but its five-seed search was interrupted before results. No existing best vector was overwritten.

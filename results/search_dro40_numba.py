@@ -185,20 +185,31 @@ def _sites_for(states,stms):
 
 def load_pool(group='current'):
  a=np.load(OUT/'dro40_pool_3of3.npy').astype(np.float32); b0=np.load(OUT/'dro40_pool_cell_pairs.npy').astype(np.float32)
- if group in ('expanded','fitted','elite'):
+ if group in ('expanded','fitted','elite','local','multicluster','targeted'):
   b1=np.load(OUT/'dro40_pool_cell_pairs_expanded.npy').astype(np.float32)
   b=np.concatenate((b0,b1)); newmask=np.r_[np.zeros(len(a)+len(b0),bool),np.ones(len(b1),bool)]
-  if group in ('fitted','elite'):
+  if group in ('fitted','elite','local','multicluster','targeted'):
    fit=np.load(OUT/'dro40_pool_fitted_1m.npy').astype(np.float32)
    b=np.concatenate((b,fit)); newmask=np.r_[newmask,np.zeros(len(fit),bool)]
-   if group=='elite':
+   if group in ('elite','local','multicluster','targeted'):
     elite=np.load(OUT/'dro40_pool_elite_3m.npy').astype(np.float32)
     b=np.concatenate((b,elite)); newmask=np.r_[newmask,np.zeros(len(elite),bool)]
+    if group=='local':
+     local=np.load(OUT/'dro40_pool_local_perturb.npy').astype(np.float32)
+     b=np.concatenate((b,local)); newmask=np.r_[newmask,np.zeros(len(local),bool)]
+    if group=='multicluster':
+     local=np.load(OUT/'dro40_pool_local_perturb.npy').astype(np.float32)
+     cluster=np.load(OUT/'dro40_pool_multicluster.npy').astype(np.float32)
+     b=np.concatenate((b,local,cluster)); newmask=np.r_[newmask,np.zeros(len(local)+len(cluster),bool)]
+    if group=='targeted':
+     local=np.load(OUT/'dro40_pool_local_perturb.npy').astype(np.float32)
+     targeted=np.load(OUT/'dro40_pool_targeted.npy').astype(np.float32)
+     b=np.concatenate((b,local,targeted)); newmask=np.r_[newmask,np.zeros(len(local)+len(targeted),bool)]
  else:
   b=b0; newmask=np.zeros(len(a)+len(b),bool)
  states=np.concatenate((a,b))
- if group in ('fitted','elite'):
-  extra=len(elite) if group=='elite' else 0
+ if group in ('fitted','elite','local','multicluster','targeted'):
+  extra=len(elite) if group in ('elite','local') else 0
   src=np.concatenate((np.r_[np.zeros(228927,np.int8),np.ones(len(a)-228927,np.int8)],np.full(len(b)-len(fit)-extra,2,np.int8),np.full(len(fit),3,np.int8),np.full(extra,4,np.int8)))
  else:
   src=np.concatenate((np.r_[np.zeros(228927,np.int8),np.ones(len(a)-228927,np.int8)],np.full(len(b),2,np.int8)))
@@ -323,7 +334,7 @@ def validate(states,sites,sets=200,candidate_ids=None):
  print(f'OFFICIAL_PARITY {sets}/{sets} exact; seconds={time.perf_counter()-t0:.2f}',flush=True)
 
 if __name__=='__main__':
- ap=argparse.ArgumentParser(); ap.add_argument('--mode',choices=['validate','greedy','worker','bench'],required=True); ap.add_argument('--seed',type=int,default=0); ap.add_argument('--minutes',type=float,default=5.0); ap.add_argument('--group',choices=['current','expanded','fitted','elite'],default='current'); a=ap.parse_args()
+ ap=argparse.ArgumentParser(); ap.add_argument('--mode',choices=['validate','greedy','worker','bench'],required=True); ap.add_argument('--seed',type=int,default=0); ap.add_argument('--minutes',type=float,default=5.0); ap.add_argument('--group',choices=['current','expanded','fitted','elite','local','multicluster','targeted'],default='current'); a=argparse.ArgumentParser(); a.add_argument('--mode',choices=['validate','greedy','worker','bench'],required=True); a.add_argument('--seed',type=int,default=0); a.add_argument('--minutes',type=float,default=5.0); a.add_argument('--group',choices=['current','expanded','fitted','elite','local','multicluster','targeted'],default='current'); a=ap.parse_args()
  if a.mode=='worker':
   run_worker(a.seed,a.minutes,SCRIPT_START,a.group)
   raise SystemExit(0)
