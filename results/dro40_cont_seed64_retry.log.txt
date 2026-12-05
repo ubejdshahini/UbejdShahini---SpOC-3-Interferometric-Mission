@@ -1,0 +1,1 @@
+2026-12-05 10:54:28 seed=64 elapsed_min=1.00 best=-1.897085068412 cells=3189 epoch_cells=[3189, 3189, 3189] proposals_per_sec=4451.82 accepted=66471 acceptance=0.248853 temp=0.0002 last_improve_min=0.94

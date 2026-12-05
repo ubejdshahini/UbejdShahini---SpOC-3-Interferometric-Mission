@@ -1,0 +1,12 @@
+2026-12-05 10:56:17 seed=65 elapsed_min=1.00 best=-1.894705532421 cells=3185 epoch_cells=[3185, 3193, 3185] proposals_per_sec=6359.68 accepted=141102 acceptance=0.369783 temp=0.002075969 last_improve_min=1.00
+2026-12-05 10:57:17 seed=65 elapsed_min=2.00 best=-1.894705532421 cells=3185 epoch_cells=[3185, 3193, 3185] proposals_per_sec=6319.87 accepted=263813 acceptance=0.347862 temp=0.001440868 last_improve_min=2.00
+2026-12-05 10:58:17 seed=65 elapsed_min=3.00 best=-1.894705532421 cells=3185 epoch_cells=[3185, 3193, 3185] proposals_per_sec=6379.98 accepted=376073 acceptance=0.327476 temp=0.0009980638 last_improve_min=3.00
+2026-12-05 10:59:17 seed=65 elapsed_min=4.00 best=-1.894705532421 cells=3185 epoch_cells=[3185, 3193, 3185] proposals_per_sec=6385.83 accepted=478084 acceptance=0.311943 temp=0.000692726 last_improve_min=4.00
+2026-12-05 11:00:17 seed=65 elapsed_min=5.00 best=-1.894705532421 cells=3185 epoch_cells=[3185, 3193, 3185] proposals_per_sec=6393.35 accepted=573539 acceptance=0.299029 temp=0.0004798392 last_improve_min=5.00
+2026-12-05 11:01:17 seed=65 elapsed_min=6.00 best=-1.894705532421 cells=3185 epoch_cells=[3185, 3193, 3185] proposals_per_sec=6373.96 accepted=666897 acceptance=0.290634 temp=0.0003367274 last_improve_min=6.00
+2026-12-05 11:02:17 seed=65 elapsed_min=7.00 best=-1.894705532421 cells=3185 epoch_cells=[3185, 3193, 3185] proposals_per_sec=6398.30 accepted=765318 acceptance=0.284792 temp=0.0002323136 last_improve_min=7.00
+2026-12-05 11:03:17 seed=65 elapsed_min=8.00 best=-1.894705532421 cells=3185 epoch_cells=[3185, 3193, 3185] proposals_per_sec=6404.95 accepted=861148 acceptance=0.280105 temp=0.0002 last_improve_min=8.00
+2026-12-05 11:04:17 seed=65 elapsed_min=9.00 best=-1.894705532421 cells=3185 epoch_cells=[3185, 3193, 3185] proposals_per_sec=6406.42 accepted=956901 acceptance=0.276604 temp=0.0002 last_improve_min=9.00
+2026-12-05 11:05:17 seed=65 elapsed_min=10.00 best=-1.894705532421 cells=3185 epoch_cells=[3185, 3193, 3185] proposals_per_sec=6416.20 accepted=1054645 acceptance=0.273953 temp=0.0002 last_improve_min=10.00
+DONE seed=65 minutes=10.0 best=-1.894705532421 cells=3185 official=-1.894705532421178 epoch_cells=[3185, 3193, 3185] proposals_per_sec=6416.20 accepted=1054645 last_improve_min=10.00 checkpoint=dro40_cont_seed65_best_3185_20261205_110517.npz
+FINAL seed=65 best=-1.894705532421 cells=3185 checkpoint=C:\Users\Admin\Documents\GitHub\UbejdShahini---SpOC-3-Interferometric-Mission\results\dro40_cont_seed65_best_3185_20261205_110517.npz
