@@ -140,7 +140,7 @@ def existing_best_cells(seed):
         if m: vals.append(int(m.group(1)))
     return max(vals, default=-1)
 
-def run_seed(seed, minutes, start, pool, poolsites, log_path):
+def run_seed(seed, minutes, start, pool, poolsites, log_path, small_scales=False):
     rng = np.random.default_rng(seed + 917331)
     states = np.asarray(start, dtype=np.float64).copy()
     sites = base._sites_for(states, base.ST[:, :3, :].copy())
@@ -155,8 +155,9 @@ def run_seed(seed, minutes, start, pool, poolsites, log_path):
     last_log = time.monotonic(); last_improve = 0.0; last_checkpoint = time.monotonic() + 300
     proposals = accepted = 0; temp = .003
     sens = np.sqrt(np.sum(base.ST[:3, :3, :] ** 2, axis=(0, 1))); sens[sens < 1e-12] = 1.0
-    # Four perturbation amplitudes, corresponding to 0.2, 0.4, 0.7, 1.0 cell.
-    cell_sigmas = (np.asarray([.2, .4, .7, 1.0])[:, None] * (2.0 / base.G) / np.sqrt(9.0)) / sens[None, :]
+    # Default scales remain unchanged; refinement runs may select 0.05–0.3 cell.
+    scale_cells = [.05, .1, .2, .3] if small_scales else [.2, .4, .7, 1.0]
+    cell_sigmas = (np.asarray(scale_cells)[:, None] * (2.0 / base.G) / np.sqrt(9.0)) / sens[None, :]
     while time.monotonic() < deadline:
         proposals += 1
         if rng.random() < .5:
@@ -216,11 +217,17 @@ def main():
     p.add_argument("--mode", choices=["validate", "worker"], required=True)
     p.add_argument("--seed", type=int, default=0); p.add_argument("--minutes", type=float, default=10)
     p.add_argument("--start", type=int, default=0); p.add_argument("--log", default=str(LOG))
+    p.add_argument("--checkpoint", default=None); p.add_argument("--small-scales", action="store_true")
     a = p.parse_args()
     if a.mode == "validate":
         validate(200); return
     pool, poolsites = load_pool(); starts = source_starts()
-    best, path = run_seed(a.seed, a.minutes, starts[a.start], pool, poolsites, Path(a.log))
+    if a.checkpoint:
+        with np.load(a.checkpoint) as z:
+            start = np.asarray(z["vector"], dtype=np.float64).reshape(6, 40).T
+    else:
+        start = starts[a.start]
+    best, path = run_seed(a.seed, a.minutes, start, pool, poolsites, Path(a.log), a.small_scales)
     print(f"FINAL seed={a.seed} best={-best/1681:.12f} cells={best} checkpoint={path}", flush=True)
 
 if __name__ == "__main__": main()
