@@ -1,0 +1,11 @@
+2026-12-05 10:56:17 seed=67 elapsed_min=1.00 best=-1.900654372397 cells=3195 epoch_cells=[3195, 3195, 3197] proposals_per_sec=6400.02 accepted=142164 acceptance=0.370218 temp=0.002073893 last_improve_min=1.00
+2026-12-05 10:57:17 seed=67 elapsed_min=2.00 best=-1.900654372397 cells=3195 epoch_cells=[3195, 3195, 3197] proposals_per_sec=6318.86 accepted=263435 acceptance=0.347419 temp=0.001448094 last_improve_min=2.00
+2026-12-05 10:58:17 seed=67 elapsed_min=3.00 best=-1.900654372397 cells=3195 epoch_cells=[3195, 3195, 3197] proposals_per_sec=6367.09 accepted=376225 acceptance=0.328272 temp=0.0009970657 last_improve_min=3.00
+2026-12-05 10:59:17 seed=67 elapsed_min=4.00 best=-1.900654372397 cells=3195 epoch_cells=[3195, 3195, 3197] proposals_per_sec=6381.51 accepted=480095 acceptance=0.313467 temp=0.0006803624 last_improve_min=4.00
+2026-12-05 11:00:17 seed=67 elapsed_min=5.00 best=-1.900654372397 cells=3195 epoch_cells=[3195, 3195, 3197] proposals_per_sec=6378.95 accepted=579424 acceptance=0.302779 temp=0.0004693928 last_improve_min=5.00
+2026-12-05 11:01:17 seed=67 elapsed_min=6.00 best=-1.900654372397 cells=3195 epoch_cells=[3195, 3195, 3197] proposals_per_sec=6371.85 accepted=676884 acceptance=0.295084 temp=0.0003251402 last_improve_min=6.00
+2026-12-05 11:02:17 seed=67 elapsed_min=7.00 best=-1.900654372397 cells=3195 epoch_cells=[3195, 3195, 3197] proposals_per_sec=6395.33 accepted=774009 acceptance=0.288160 temp=0.000224095 last_improve_min=7.00
+2026-12-05 11:03:17 seed=67 elapsed_min=8.00 best=-1.900654372397 cells=3195 epoch_cells=[3195, 3195, 3197] proposals_per_sec=6410.19 accepted=872527 acceptance=0.283574 temp=0.0002 last_improve_min=8.00
+2026-12-05 11:04:17 seed=67 elapsed_min=9.00 best=-1.900654372397 cells=3195 epoch_cells=[3195, 3195, 3197] proposals_per_sec=6411.63 accepted=967992 acceptance=0.279582 temp=0.0002 last_improve_min=9.00
+2026-12-05 11:05:17 seed=67 elapsed_min=10.00 best=-1.900654372397 cells=3195 epoch_cells=[3195, 3195, 3197] proposals_per_sec=6417.12 accepted=1067169 acceptance=0.277167 temp=0.0002 last_improve_min=10.00
+DONE seed=67 minutes=10.0 best=-1.900654372397 cells=3195 official=-1.900654372397383 epoch_cells=[3195, 3195, 3197] proposals_per_sec=6417.12 accepted=1067169 last_improve_min=10.00 checkpoint=dro40_cont_seed67_best_3195_20261205_110517.npz

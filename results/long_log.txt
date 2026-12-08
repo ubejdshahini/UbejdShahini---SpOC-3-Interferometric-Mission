@@ -1,0 +1,5 @@
+2026-11-23 21:39:08 seed=0 elapsed_min=1.00 best=-1.516359309935 temp=0.0027783778 acceptance=0.113819 moves_per_sec=63634.68
+2026-11-23 21:39:08 seed=4 elapsed_min=1.00 best=-1.527067221892 temp=0.002778399 acceptance=0.113482 moves_per_sec=63714.10
+2026-11-23 21:39:08 seed=3 elapsed_min=1.00 best=-1.542534205830 temp=0.0027783881 acceptance=0.113589 moves_per_sec=63165.67
+2026-11-23 21:39:08 seed=2 elapsed_min=1.00 best=-1.543723973825 temp=0.0027783977 acceptance=0.113994 moves_per_sec=62537.28
+2026-11-23 21:39:08 seed=1 elapsed_min=1.00 best=-1.534205829863 temp=0.0027783862 acceptance=0.113669 moves_per_sec=63471.74

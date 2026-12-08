@@ -260,3 +260,301 @@ Margins for best_x_robust.npy:
 | 2 | YZ | 5 | 20 | 0 | 5 | 0 |
 
 - All nine projections have five distinct satellite sites and 20 unique nonzero directed lag vectors, with no repeated nonzero lag cells; the zero-lag multiplicity of five is the expected self-pair tie. No raw pair difference lies on a half-cell edge. The evaluator's autocorrelation uses integer lag centers, so discrete lags are not on cell edges.
+
+## 40-satellite DRO leaderboard prototype (2026-11-22)
+
+- Saved the two official platform evaluator scripts unchanged as `results/official_dro_40.py` and `results/official_halo_40.py`. They downloaded successfully. Their configurations specify 40 satellites, grid size 21, three observations, and inflation 1.23. SHA-256 hashes: DRO `0C40B8C3D5AF0B7DF001C102862715F661785A3BBDECE2ABAF8C8849190BC133`; Halo `07E8028080676757DE3DD18C837EFE07F6E0AE4C140808EB78AB147BFDDFE8EC`.
+- Propagation is linear in the initial relative state for this evaluator: at every observation it applies a fixed state-transition matrix to the 6-component perturbation. A batched NumPy `einsum` propagated 200,000 candidate states in 0.0673 s, about 0.34 microseconds per candidate for propagation alone (not scoring). This follows from the evaluator's variational equations and `stm @ dx0.T` implementation.
+- Candidate pool: generated 200,000 states with broad in-bounds positions and a 45% near-neutral-velocity component; 892 passed the evaluator's strict inside-grid test at all three observations. The pool and vectorized propagated positions use the official STM and later-epoch inflation adjustment.
+- Greedy initialization plus swap search gave -1.3700178465 (official evaluator agreement). Continued simulated annealing over pool replacements from that candidate produced:
+
+| Elapsed search time | Official objective | Epoch 1 fill sum | Epoch 2 fill sum | Epoch 3 fill sum (weakest) | Against -1.92 |
+|---:|---:|---:|---:|---:|---|
+| 5 min | -1.3950029744 | 1.4199881023 | 1.4342653183 | 1.3950029744 | Missed by 0.5249970256 |
+| 9 min (within 10-minute limit) | -1.4021415824 | 1.4140392623 | 1.4378346222 | 1.4021415824 | Missed by 0.5178584176 |
+
+- The final vector is saved as `results/dro40_candidate.npy`. The exact official DRO UDP returned `-1.4021415823914336`, identical to the prototype score. Epoch 3 is the bottleneck. The score is below the supplied -1.92 third-place target, so this search does not achieve top three.
+- The 9-minute annealing search was a prototype rather than a full 10-minute wall-clock run; the preceding greedy stage took about 95 seconds. Reaching -1.92 will require a substantially richer feasible pool and/or stronger search. No Halo optimization was run; its official evaluator was saved as requested.
+
+
+## Expanded DRO pools and five-seed annealing (2026-11-22)
+
+- Generated **50,000,000** initial states in two streamed batches (25M each), using the same DRO STM and evaluator bounds. Near-neutral sampling used independent uniform position genes in [-1,1] and normal velocity genes with sigma 0.12; wide sampling used uniform velocities in [-10,10].
+
+| Sampling | Generated | Inside at all 3 epochs | Yield | Inside at 2+ of 3 epochs | Yield |
+|---|---:|---:|---:|---:|---:|
+| Near-neutral | 25,000,000 | 228,927 | 0.9157% | 1,656,342 | 6.6254% |
+| Wide | 25,000,000 | 8,613 | 0.03445% | 162,690 | 0.65076% |
+| Combined distinct pool | 50,000,000 | 237,540 | 0.47508% | 1,819,032 | 3.6381% |
+
+- Saved candidate arrays in `dro40_pool_3of3.npy` and `dro40_pool_2of3.npy`. The second pool means a candidate is in-grid at two or all three observation times. The high near-neutral yield confirms it is the useful sampling distribution here; wide sampling produced far fewer feasible candidates.
+- The map from initial relative velocity to t=1 position with initial relative position fixed is the 3x3 upper-right block of the t=1 STM. It is invertible: determinant -0.42092455 and condition number 66.06. Sampling 250,000 random pairs of t=0/t=1 grid-cell centers, solving for velocity, then enforcing [-10,10] velocity bounds left 241,857 states; 20,680 also stayed in-grid at t=2 (8.5505% of velocity-bounded states). Saved those states in `dro40_pool_cell_pairs.npy` and included them in the mixed search worker.
+- Numba is not installed in `spoc3`. Implemented an incremental NumPy/Python updater that changes the projection occupancy and autocorrelation lag counts for one satellite at a time. It matched the official evaluator on the incumbent and on 100 reversible random swaps before the search.
+- Ran five parallel simulated-annealing workers for 600 seconds each. Seeds 0 and 1 used the all-three-time pool; seeds 2 and 3 used the two-of-three pool; seed 4 sampled from both pools and the cell-pair states. Every new per-seed incumbent vector was saved under a unique filename; earlier vectors were not overwritten.
+
+| Seed | Pool method | Best objective at 10 min | Epoch 1 sum | Epoch 2 sum | Epoch 3 sum | Official verification |
+|---:|---|---:|---:|---:|---:|---|
+| 0 | All 3 times | **-1.5163593099** | 1.51873885 | 1.51873885 | 1.51635931 | Exact match |
+| 1 | All 3 times | -1.4985127900 | 1.49851279 | 1.49851279 | 1.50208209 | Exact match at each saved incumbent |
+| 2 | At least 2 times | -1.4021415824 | No improvement | No improvement | No improvement | Start vector |
+| 3 | At least 2 times | -1.4021415824 | No improvement | No improvement | No improvement | Start vector |
+| 4 | Mixed plus cell-pair states | -1.4937537180 | 1.49613325 | 1.52944676 | 1.49375372 | Exact match at each saved incumbent |
+
+- Best vector: `dro40_best_parallel.npy`. Official DRO evaluator result: **-1.516359309934563**. Its weakest epoch is epoch 3 (sum 1.51635931). Relative to the supplied -1.92 top-three cutoff, it is short by 0.40364069. It also does not beat the supplied repo baseline -1.7067 (short by 0.19034069); no 40-satellite baseline vector with that score was present among the inspected `results/*.npy` files. The two-of-three-only search seeds did not improve this starting vector in their allotted runs; the all-three-time pool produced the best result in this comparison.
+- Worker logs are in `dro40_worker0.log` through `dro40_worker4.log`; the generation and search implementations are `generate_dro40_pools.py` and `search_dro40_incremental.py`.
+
+## Numba incremental search dry run (2026-11-23)
+
+- Installed Numba 0.68.1 and llvmlite 0.50.0 in `spoc3`; NumPy remains 1.26.4. Numba compilation was available, so no C/Rust fallback was needed.
+- Throughput benchmark, same one-satellite proposal/update/score path: Python/NumPy updater **64.76 proposals/s** (500 proposals in 7.7206 s); warmed compiled updater/search **75,321 proposals/s** (20,000 in 0.26553 s), about **1,163x faster**. During five concurrent workers, measured rates were about 63,000–64,000 proposals/s per seed.
+- Correctness gate before search: the compiled incremental objective matched `results/official_dro_40.py` **exactly on 200/200 random 40-satellite sets** from the search pool. The updater applies the evaluator’s epoch-by-epoch cropping, exact integer grid conversion, projection occupancy and nonzero autocorrelation-lag counting. Validation took 2.30 s.
+- The candidate inputs were the 237,540 previously generated all-three-time states plus 20,680 cell-pair states. Rechecking with the evaluator’s exact floating-point propagation and strict crop retained **19,033** of the cell-pair states, giving a search pool of **256,573** (228,927 near-neutral, 8,613 wide, and 19,033 cell-pair). The 1,647 removed cell-pair states did not remain inside at all three epochs after their stored float32 conversion.
+- The all-candidate greedy construction scored the full pool at each of 40 insertions and completed in 37.7 s with objective -1.7412254610. A separate 30-second resume smoke run improved to -1.8007138608; the following 30-second restart loaded that checkpoint successfully. Checkpoints contain the best chromosome and selected pool IDs and use unique score/timestamp filenames; workers automatically resume the best checkpoint for their seed. `--minutes` sets a hard deadline, and the script now reserves two seconds for the final checkpoint write.
+- Five seeds ran concurrently with `OMP_NUM_THREADS=1`, `MKL_NUM_THREADS=1`, and `NUMBA_NUM_THREADS=1`. They used ruin-and-recreate (remove 3–8 least-useful satellites and greedily refill) and simulated-annealing swaps. At each greedy refill, candidate additions are scored on the same worst-epoch objective. Results logged to `search_log.txt`:
+
+| Seed | 1 min | 2 min | 5 min |
+|---:|---:|---:|---:|
+| 0 | -1.8292682927 | -1.8387864366 | **-1.8471148126** |
+| 1 | -1.8197501487 | -1.8256989887 | -1.8364069007 |
+| 2 | -1.8197501487 | -1.8268887567 | -1.8423557406 |
+| 3 | -1.8173706127 | -1.8233194527 | -1.8268887567 |
+| 4 | -1.8090422368 | -1.8185603807 | -1.8411659726 |
+| Spread (worst minus best) | 0.0202260559 | 0.0202260559 | 0.0202260559 |
+
+- Best five-minute vector saved separately as `dro40_numba_best_-1.847114813.npy`; official evaluation returned **-1.8471148126115406**. Per-epoch fill sums: **1.8494943486, 1.8518738846, 1.8471148126**; epoch 3 is weakest. It beats the supplied -1.7067 baseline by 0.1404148126 but misses the -1.92 top-three cutoff by **0.0728851874**.
+- Best-vector source counts are **3 near-neutral, 26 wide, 11 cell-pair, 0 carried-forward incumbent**. The search favored the wide-source states despite their lower generation yield.
+- Each worker’s search loop stopped at 300 s; its final checkpoint write completed at 300.01–300.02 s. The script was then adjusted to stop search two seconds before `--minutes` so future runs, including longer ones, leave margin for saving and finish within the requested wall-clock cap.
+- Main script: `results/search_dro40_numba.py`. Per-seed stdout/stderr are `results/numba_worker0.log`–`numba_worker4.log` and corresponding `.err` files. All five seed checkpoints are retained separately. No multi-hour run was started.
+
+## DRO expanded-pool long-run comparison (2026-11-23)
+
+- Added 213,911 constructive t0/t1 cell-pair states (after exact all-three-epoch validity checks) to the current pool for seeds 3–4. The expanded pool had 470,484 states total; seeds 0–2 used the 256,573-state current pool. Before searching the new states, the incremental objective matched the official DRO evaluator exactly on 200/200 random 40-satellite sets sampled only from the new candidates.
+- Ran five workers with one OMP/MKL/Numba thread each, `--minutes 150`, per-minute flushed logs and unique five-minute checkpoints. The monitor reported at 15, 30 and 45 minutes. It stopped all workers at 57 minutes because all five seeds had been flat for at least 20 minutes; the most recent improvement was seed 3 at 13:02, and stop time was 13:22:07.
+
+| Seed | Pool group | Final best | Moves/s at stop |
+|---:|---|---:|---:|
+| 0 | Current | **-1.8506841166** | 65,120 |
+| 1 | Current | -1.8364069007 | 65,482 |
+| 2 | Current | -1.8423557406 | 65,270 |
+| 3 | Expanded | -1.8471148126 | 64,694 |
+| 4 | Expanded | -1.8423557406 | 64,630 |
+
+- At 30 minutes the current-pool group led (best -1.8506841 versus -1.8423557). At 45 minutes the current-pool group still led (best -1.8506841 versus -1.8471148). Best overall vector is `dro40_longrun_best_-1.850684117.npy`; official `results/official_dro_40.py` returned **-1.8506841165972632**. Epoch fill sums are **1.8518738846, 1.8506841166, 1.8530636526** (epoch 2 weakest). Its 40 states came from **4 near-neutral, 28 wide, 8 cell-pair** candidates. The score remains 0.0693158834 short of -1.92.
+- Detailed minute logs: `search_log.txt`; 15-minute monitor summaries and flat-stop record: `longrun_monitor.log`; individual worker output/checkpoint files remain under `results/`.
+
+## DRO follow-up: pool, union, headroom and reheat (2026-11-23)
+
+All runs were capped at 10 minutes or less. The best vector is saved separately as `dro40_best_-1.887566924.npy`; the per-seed search checkpoint and complete 40-row leave-one-out analysis are also retained. No existing better vector was overwritten.
+
+### Earlier 57-minute run: curve and stop diagnostics
+
+The old worker logs captured score and move rate, but not acceptance counts. The logged temperature schedule reaches its floor of 0.0002; the exact historical acceptance rate cannot be recovered from those logs.
+
+| Seed | Last improvement (local time) | Best at 5 min | 10 min | 20 min | 30 min | 45 min |
+|---:|---|---:|---:|---:|---:|---:|
+| 0 | 12:50:04 | -1.847114812612 | -1.847114812612 | -1.847114812612 | -1.850684116597 | -1.850684116597 |
+| 1 | 12:26:04 | -1.836406900654 | -1.836406900654 | -1.836406900654 | -1.836406900654 | -1.836406900654 |
+| 2 | 12:26:04 | -1.842355740631 | -1.842355740631 | -1.842355740631 | -1.842355740631 | -1.842355740631 |
+| 3 | 13:02:04 | -1.830458060678 | -1.836406900654 | -1.842355740631 | -1.842355740631 | -1.847114812612 |
+| 4 | 12:33:04 | -1.841165972635 | -1.842355740631 | -1.842355740631 | -1.842355740631 | -1.842355740631 |
+
+At the 13:22:07 stop, every seed was at the 0.0002 temperature floor. Acceptance rate was not logged by that run.
+
+### Union re-optimization
+
+The 60 checkpoints from five seeds contained 324 unique satellite states. Adding the best full-pool single-swap state gave a 325-state union. Five 3-minute starts using SA plus ruin-and-recreate reached **-1.853063652588**, verified by the official evaluator. The best union set had 4 near-neutral, 27 wide, and 9 cell-pair satellites. Other seed scores were -1.842355740631, -1.842355740631, -1.847114812612, and -1.844735276621.
+
+### Fitted wide pool and 10-minute search
+
+A PCA coordinate box was fitted to the 237,540 all-three-time states, with velocities scaled by 10 before fitting. Uniform resampling inside that region kept **1,055,263 of 10,000,000** candidates (10.5526%); the earlier wide sampler's 0.034% yield is about 310 times lower. The resulting search pool had 1,525,747 candidates total, including the prior expanded pool. The fitted states had already passed the strict all-three-time crop used by the evaluator.
+
+The best of five 10-minute SA searches was seed 3 at **-1.887566924450**. Scores by seed were:
+
+| Seed | Best score | Moves/s at stop | Source counts (neutral, wide, cell-pair, fitted) |
+|---:|---:|---:|---|
+| 0 | -1.864961332540 | 60,271 | 1, 0, 2, 37 |
+| 1 | -1.875669244497 | 59,899 | 0, 0, 1, 39 |
+| 2 | -1.872099940512 | 60,266 | 0, 0, 2, 38 |
+| 3 | **-1.887566924450** | 60,158 | 0, 0, 2, 38 |
+| 4 | -1.873289708507 | 60,269 | 1, 0, 3, 36 |
+
+The five-seed spread was 0.022605591910. The best vector was verified exactly by `results/official_dro_40.py`: objective **-1.8875669244497324**, epoch fill sums **1.888756692445, 1.888756692445, 1.887566924450**. Epoch 3 is weakest. The -1.92 target is 0.032433075550 score units, or about 54.5 autocorrelation cells, away.
+
+### Headroom on the best vector
+
+The 40 leave-one-out contributions are in `dro40_headroom.csv`. Removing one satellite costs 70–134 cells at epoch 1, 74–134 at epoch 2, and 82–128 at epoch 3 (means 103.7, 103.65, and 104.7 cells). An exhaustive scan checked every candidate in the 1,525,747-state pool against all 40 one-satellite replacements. The best single-swap gain was **0 cells**; no one-satellite swap improved the best vector.
+
+### Reheat with multi-satellite moves
+
+Five independent 10-minute runs started from the same best fitted-pool vector. Each proposal replaced 2–4 satellites; temperature started at 0.02 and cooled to about 0.0124. All five stopped at **-1.887566924450**, with no improvement. At stop, acceptance ranged from 41.06% to 41.09%; throughput was about 19.8k multi-satellite proposals/s. Each final vector matched the official evaluator and retained the same epoch sums and source mix as the fitted-pool best.
+
+Logs and implementation files: `fitted_seed*.out`, `reheat_log.txt`, `reheat_seed*.out`, `swap_scan_*.out`, `generate_fitted_pool.py`, `reheat_dro40.py`, and `scan_dro40_swaps.py`.
+
+## Halo preparation and elite-refit DRO follow-up (2026-11-23)
+
+### Halo evaluator comparison and diagnostics
+
+`official_halo_40.py` and `official_dro_40.py` share the same STM construction, formation propagation, cropping, grid projection, autocorrelation, and fitness implementation. Their active problem configuration differs: DRO has its own reference initial condition and period 2.6905181697222775; Halo uses initial state `[1.0829551779304256, -6.92328e-27, -0.20231744561698364, 9.78888e-15, -0.20102644884016105, 2.47449e-14]` and period 2.383491010514447. Both use 40 satellites, 21-cell grids, three observations at 0, one period, and two periods, mu 0.01215058560962404, state scale 1e-4, and inflation 1.23.
+
+The one-period Halo monodromy matrix is the STM at observation 1. Its eigenvalues are **0.9999592044, 1.0000407973, 0.8399574742, 1.1905364625, and -0.6776971256 ± 0.7353411493i**. The near-unit real pair supplies a nearly neutral direction. The position map is linear in the six-component initial relative state because propagation is `Phi(t) * dx0`; a batched versus direct calculation over 1,000 random states differed by at most 4.27e-14 in normalized coordinates.
+
+On a 5M draw for each distribution, the near-neutral sampler (coefficients in the near-unit eigenspace, scaled to the decision bounds) kept **5,000,000/5,000,000** inside at all three observations. Wide sampling (uniform position and velocity genes over their bounds) kept **88/5,000,000 (0.00176%)** at all three observations and **3,186/5,000,000 (0.06372%)** at two or more. An independent scorer matching the official grid conversion and correlation path agreed exactly with `official_halo_40.py` on **200/200 random 40-satellite sets**.
+
+### Search ideas 2b and 2c
+
+- **2b, target empty lag cells:** At the current weakest observation, enumerate missing 2D autocorrelation difference vectors in each projection. Choose a target grid cell pair that realizes a missing lag, then use the observation STM to solve for an initial state that places a satellite at the target cell. Keep only states satisfying bounds and all-time crops, and rank by the exact worst-epoch objective. This focuses candidate generation on complementing the current set instead of sampling the full state volume.
+- **2c, refine around cell transitions:** The objective is constant within each grid-cell assignment, so a local gradient is zero almost everywhere. Use the observation STM to map initial-state perturbations into cell coordinates, then try perturbations at 0.1, 0.25, 0.5, 1, and 2 local cell widths along the strongest mapped directions and boundary normals. Score each perturbation with the exact evaluator; favor moves that cross a useful boundary while keeping the other observations in-grid. Neither 2b nor 2c was run in this turn.
+
+The earlier reheat run’s rate dropped from about 65k one-satellite proposals/s to about 20k multi-satellite proposals/s because each reheat proposal changed 2–4 satellites, requiring several incremental removals/additions and an objective evaluation, plus rollback when rejected. In satellite-change equivalents, 20k proposals/s is roughly 60k changes/s. The larger elite pool also increases random memory access; the new one-satellite search measured about 43k–50k proposals/s.
+
+### Earlier fitted-pool run score curves
+
+| Seed | 2 min | 5 min | 8 min | 10 min |
+|---:|---:|---:|---:|---:|
+| 0 | -1.860202260559 | -1.863771564545 | -1.864961332540 | -1.864961332540 |
+| 1 | -1.854253420583 | -1.867340868531 | -1.873289708507 | -1.875669244497 |
+| 2 | -1.864961332540 | -1.868530636526 | -1.872099940512 | -1.872099940512 |
+| 3 | -1.849494348602 | -1.868530636526 | -1.885187388459 | -1.887566924450 |
+| 4 | -1.860202260559 | -1.867340868531 | -1.872099940512 | -1.873289708507 |
+
+### Elite PCA pool and 10-minute search
+
+The elite PCA fit used the 200 satellites in the five final fitted-pool best sets (200 unique states). From 50,000,000 draws, **6,841,919** states passed all three-time crops, a **13.6838% yield**. Stored 3,100,000 new candidates in `dro40_pool_elite_3m.npy`, preserving the existing fitted pool. The combined pool had **4,625,747** states and matched the official DRO evaluator exactly on **200/200 random 40-satellite sets**.
+
+Five 10-minute seeds started from the best vector, used one-satellite SA proposals cooled from 0.003 to about 0.0003, and ran sampled greedy ruin-and-recreate using a 2,048-candidate shortlist. Scores at minutes 2, 5, 8, and 10 were unchanged for all seeds:
+
+| Seed | 2 min | 5 min | 8 min | 10 min | Final acceptance | Final temperature | Moves/s |
+|---:|---:|---:|---:|---:|---:|---:|---:|
+| 0 | -1.887566924450 | -1.887566924450 | -1.887566924450 | -1.887566924450 | 0.5385% | 0.000302328 | 49,706 |
+| 1 | -1.887566924450 | -1.887566924450 | -1.887566924450 | -1.887566924450 | 0.5307% | 0.000302329 | 49,603 |
+| 2 | -1.887566924450 | -1.887566924450 | -1.887566924450 | -1.887566924450 | 0.5323% | 0.000302323 | 49,291 |
+| 3 | -1.887566924450 | -1.887566924450 | -1.887566924450 | -1.887566924450 | 0.5394% | 0.000302313 | 49,623 |
+| 4 | -1.887566924450 | -1.887566924450 | -1.887566924450 | -1.887566924450 | 0.5297% | 0.000302329 | 49,666 |
+
+All five final vectors were checked against `results/official_dro_40.py`. They retain epoch fill sums **1.888756692445, 1.888756692445, 1.887566924450** and source mix **2 cell-pair, 38 fitted-pool**. No seed was still improving at minute 10, so these results do not call for a 30-minute extension.
+
+Logs and scripts: `halo_diagnostics.py`, `halo_pool_near_neutral_5m.npy`, `halo_pool_wide_5m.npy`, `generate_elite_pool.py`, `dro40_pool_elite_3m.npy`, `elite_search_log.txt`, and `elite_seed*.out`.
+
+## HALO pool and search (2026-11-23)
+
+### Pool preparation
+
+The official Halo and DRO evaluators use the same propagation, grid, and objective implementation; the reference orbit and period differ. The Halo period is 2.383491010514447. The one-period monodromy eigenvalues are 0.9999592044090274, 1.0000407972512324, 0.8399574741899789, 1.19053646253749, and -0.6776971256279954 ± 0.7353411493419575i. The three observation positions are linear in the initial state through the state transition matrices; direct and batched propagation agreed to 4.3e-14 maximum absolute error on 1,000 random states.
+
+Near-neutral sampling produced 5,000,000/5,000,000 states in-grid at all epochs. Wide sampling yielded 88/5,000,000 in-grid at all epochs (0.00176%); an additional 50,000,000 draws yielded 803 (0.001606%). The combined unique wide pool has 891 states. Fitting a 6D PCA region to the near-neutral and wide hits, then drawing 20,000,000 samples, produced 1,831,004 all-epoch in-grid states (9.15502%). The combined search pool was deduplicated by site signature to 1,820,064 entries: 398 near-neutral, 891 wide, and 1,818,775 fitted-PCA.
+
+Distinct grid cells covered per plane at epochs 0/1/2 (plane order XY, XZ, YZ):
+
+- Near-neutral (5,000,000 states): [31,3,31] / [25,4,25] / [25,4,25].
+- Wide (891 states): [376,296,294] / [377,87,296] / [378,239,242].
+- Fitted PCA (1,831,004 states): [441,418,425] / [441,123,378] / [441,365,354].
+
+Greedy 40-satellite true-objective scores were -0.07317073170731705 for near-neutral, -1.399762046400952 for wide, and -1.4616299821534802 for fitted PCA. Near-neutral was evaluated on its deduplicated 20,000-state shortlist (111 unique site signatures); the other greedy scores used their pools (fitted PCA on a 20,000-signature shortlist).
+
+The 200-random-set exact-match test passed 200/200 for new Halo pool states against `official_halo_40.py`. A separate incremental compiled-objective test on fitted-PCA states also passed 200/200. The evaluator comparison uses exact floating-point equality.
+
+### Fresh-start quick search (5 seeds × 5 min)
+
+Each seed built a fresh greedy start, then used ruin-and-recreate and SA cooled from 0.003 to 0.0003. Best scores and source counts [near-neutral, wide, fitted PCA]:
+
+- Seed 0: -1.544913741820345; [0,0,40].
+- Seed 1: -1.544913741820345; [0,0,40].
+- Seed 2: -1.549672813801309; [0,0,40].
+- Seed 3: -1.542534205830; [0,0,40].
+- Seed 4: -1.527067221892; [0,1,39].
+
+All quick-run bests were checked with the official evaluator. The best was below -1.0, so the authorized 30-minute run proceeded.
+
+### 30-minute Halo run (5 seeds)
+
+The run used the combined pool, per-minute flushed logging, resumable per-seed checkpoints every five minutes, and a two-second reserve. Score checkpoints (lower is better):
+
+| Seed | 5 min | 10 min | 20 min | 30 min |
+|---:|---:|---:|---:|---:|
+| 0 | -1.544913741820 | -1.544913741820 | -1.553242117787 | -1.559190957763 |
+| 1 | -1.544913741820 | -1.544913741820 | -1.546103509816 | -1.560380725758 |
+| 2 | -1.549672813801 | -1.549672813801 | -1.552052349792 | -1.565139797739 |
+| 3 | -1.542534205830 | -1.542534205830 | -1.575847709697 | **-1.580606781678** |
+| 4 | -1.527067221892 | -1.527067221892 | -1.562760261749 | -1.566329565735 |
+
+Final per-epoch fill sums (epochs 0/1/2), source mix [near-neutral, wide, fitted PCA], and official score:
+
+- Seed 0: [1.559190957763, 1.559190957763, 1.561570493754]; [0,0,40]; -1.559190957763.
+- Seed 1: [1.577037477692, 1.560380725758, 1.560380725758]; [0,0,40]; -1.560380725758.
+- Seed 2: [1.586555621654, 1.565139797739, 1.567519333730]; [0,0,40]; -1.565139797739.
+- Seed 3: [1.600832837597, 1.580606781678, 1.582986317668]; [0,0,40]; **-1.580606781678**.
+- Seed 4: [1.572278405711, 1.566329565735, 1.569898869720]; [0,0,40]; -1.566329565735.
+
+The best seed is 0.010606781678 past the -1.57 target. All five final checkpoints independently matched `official_halo_40.py` exactly. The seeds continued improving into the final minutes, so the all-seeds-flat-for-15-minutes stop condition did not occur. Best vectors and pool artifacts were saved as separate files; no better vector was overwritten. Logs are in `results/halo30_log.txt`; the search implementation is `results/search_halo40.py`.
+
+## Final vectors and Halo continuation (2026-11-24)
+
+### Saved final vectors
+
+Saved flat JSON arrays and Python-list TXT files in `results/final/`. TXT serialization uses Python `repr()`; JSON uses round-trip float precision. Reloading both formats reproduced each original float64 vector exactly, and the reloaded vectors passed their official evaluators:
+
+- Beginner: 30 values; `results/esa_evaluation.py` score -0.142857142857143.
+- DRO: 240 values; `results/official_dro_40.py` score -1.887566924449732.
+- Halo: 240 values; `results/official_halo_40.py` score -1.580606781677573.
+
+`results/final/README.md` documents the six contiguous decision-vector blocks: all dx values, then dy, dz, dvx, dvy, and dvz, grouped by satellite within each block.
+
+### Halo continuation and flat-stop
+
+Resumed all five seeds from their best saved checkpoints. Resume selection was adjusted so equal-score checkpoints select the greatest elapsed time; this prevented seed 0 from repeating time from an older tied checkpoint. Each seed ran about 20 minutes more, stopping when all five had been flat for 20 minutes, before the authorized 60-minute continuation cap. Scores did not improve during continuation. At stop, best scores were:
+
+| Seed | Best score | Total elapsed in run | Official verification |
+|---:|---:|---:|---|
+| 0 | -1.559190957763 | 50 min | exact match |
+| 1 | -1.560380725758 | 50 min | exact match |
+| 2 | -1.565139797739 | 50 min | exact match |
+| 3 | **-1.580606781678** | 50 min | exact match |
+| 4 | -1.566329565735 | 50 min | exact match |
+
+The 15-minute progress report showed the same five scores. All preserved best checkpoints were independently checked against `results/official_halo_40.py`. Per-minute logs are in `results/halo30_log.txt`; continuation stdout and stderr are in `results/halo60_seed*.out` and `results/halo60_seed*.err`. All workers were stopped after the flat rule triggered.
+
+## DRO fitted-pool baseline (2026-12-04)
+
+Ran two batches of five fresh 10-minute seeds using `search_dro40_numba.py --group fitted`. The loaded pool contained 1,525,747 valid states; fitted-PCA yield is 10.5% as measured in the earlier pool generation. Across seeds 20–29, best score was -1.893515764426 and median was -1.872694824509. Last logged improvements ranged from minute 5 to the 9.97-minute final log; several seeds were improving at cutoff. Every worker emitted an official-score verification in its DONE line. No existing best was replaced.
+
+## DRO experiment A: local perturbation pool (2026-12-04)
+
+Perturbed 200 satellites collected from the five best DRO sets plus 100,000 random in-grid fitted-pool states. Gaussian noise was applied in scaled coordinates (velocity coordinates scaled by 10) at sigma 0.0001/0.0003/0.001/0.003. All-three-epoch yield by scale was: sigma 0.0001, 99,120/100,200 (98.9222%); 0.0003, 97,221/100,200 (97.0270%); 0.001, 90,406/100,200 (90.2255%); 0.003, 73,142/100,200 (72.9960%). The merged loader pool was 4,985,636 states. Exact incremental parity against `official_dro_40.py` passed 200/200. Five 10-minute seeds scored -1.857822724569, -1.859012492564, -1.873289708507, -1.875669244497, and -1.863771564545; best -1.875669244497, median -1.863771564545. Last logged improvement times were minutes 7, 9.97, 9.97, 8, and 9.97. All five workers verified their final vector with the official evaluator.
+
+### DRO experiment B: multi-cluster Gaussian pool (2026-12-04)
+
+`scikit-learn` was unavailable in `spoc3` (`ModuleNotFoundError`), so used NumPy Lloyd k-means (k=10, 100,000 fitted-pool training states, 30 iterations) and fit a Gaussian per cluster. The 20M draw produced 13,077,035 all-three-epoch candidates (65.3852% yield) before deduplication. Candidate pool is float32. Exact-match and search remain to be completed.
+
+### DRO experiment B: multi-cluster result (2026-12-04)
+
+NumPy k-means with 10 clusters generated 13,077,035 all-three-epoch valid candidates from 20M draws (65.3852% yield); 200/200 random-set incremental parity checks passed. However, the five-worker search on the 18,678,693-state merged pool did not complete: workers encountered `LLVM ERROR: Unable to allocate section memory!` and `out of memory` during large concurrent pool loads. The incomplete search scores are not reported as a seed batch. All workers were stopped. The scikit-learn attempt also failed because the package is not installed; NumPy k-means was used for pool generation.
+
+## DRO search update (2026-12-04)
+
+Best verified DRO vector from today's baseline is `results/dro40_fitted_seed25_best_-1.893515764_20261204_001606_32181000.npz`: official score -1.893515764425937, corresponding to 3,183 weakest-epoch cells. It is saved as `results/final/dro_best.json` and `results/final/dro_best.txt`; both reloads pass `official_dro_40.py` and match the score within 1e-12. The previous final vector was preserved as `dro_prev_-1.887567.json/.txt`.
+
+Baseline: ten fresh seeds on the 1,525,747-state fitted pool; best -1.893515764426, median -1.872694824509. Local perturbation: best -1.875669244497, median -1.863771564545, worse than the baseline median; scale yields are recorded in the preceding local-pool section. Multi-cluster: 20M samples yielded 13,077,035 all-epoch candidates (65.3852%), and 200/200 parity passed, but concurrent search failed from memory exhaustion at the 18.68M merged pool; no completed seed scores. A targeted pool was generated (3,471,056 bytes; 200/200 parity passed), but its five-seed search was interrupted before results. No existing best vector was overwritten.
+
+## DRO 45-minute fresh-seed run (2026-12-04)
+
+Ran five fresh seeds (40–44) with `search_dro40_numba.py --group fitted --minutes 45`, using the existing fitted pool (no pool construction). All five workers completed below the 85% RAM guard; peak observed RAM use stayed below 65%. Final scores and last logged best-improvement times: seed 40, -1.882807852469 (minute 23); seed 41, -1.875669244497 (minute 37.01); seed 42, -1.892325996431 (minute 44.97); seed 43, -1.889946460440 (minute 36.01); seed 44, -1.898274836407 (minute 40.01). Best was seed 44, with 3,191 weakest-epoch cells; median score was -1.889946460440. Each final vector matched the official DRO evaluator. The best vector was saved to `results/final/dro_best.json/.txt`; the previous best was preserved as `dro_prev_-1.893516.json/.txt`. No Halo or Beginner files were changed.
+
+## DRO 150-minute fitted-pool run (2026-12-05)
+
+Ran five workers using the unchanged validated search on the existing fitted pool; seeds 50–52 were fresh, seed 53 resumed from seed 44's best checkpoint, and seed 54 from seed 42's. RAM remained below the 85% guard. Final verified scores / last logged improvement minute: seed 50 -1.894705532421 / 114.02; seed 51 -1.891136228435 / 60.01; seed 52 -1.900654372397 / 144.03; seed 53 -1.898274836407 / resumed incumbent (no improvement); seed 54 -1.894705532421 / 138.02. Best: seed 52, -1.900654372397 (3,195 weakest-epoch cells); median: -1.894705532421. Seed 52's final vector matched `official_dro_40.py`. Saved as `results/final/dro_best.json/.txt` and reloaded with exact official score; the prior final files were preserved as `dro_prev_-1.898275.json/.txt`. No other level was changed.
+
+## 2026-12-05 — DRO continuous-state search
+
+- Added `results/search_dro40_cont.py`; the validated `search_dro40_numba.py` was not modified. The incremental updater matched `official_dro_40.py` on 200/200 random 40-satellite vectors, including after 2–3 continuous moves per set. Every verified vector had 240 values.
+- The first worker launch stopped before proposals on a scale-broadcast shape error. A second launch was stopped after detecting that the initial new loop cooled temperature per proposal rather than per 1,000 proposals. Both issues were corrected before the measured experiment; the five-seed runs used the validated cooling cadence. A separate initial/fitted-pool test batch ran 10 minutes per seed.
+- 10-minute experiment, seeds 65–69: best -1.900654372397 (3,195 cells); median -1.894705532421 (3,185 cells); all five stayed at their warm-start scores for the full 10 minutes. The median is 37 cells above the stated baseline median -1.872695, meeting the numeric 8-cell gate, though this short run showed no gain attributable to continuous moves.
+- Fitted-pool diversity: 1,052,342 distinct (t0,t1,t2) cell triples among 1,055,263 valid candidates. This is above 500,000, so no targeted cell-pair pool was built.
+- Authorized 90-minute run, seeds 70–74: final scores by seed were 70: -1.904223676383 (3,201 cells), 71: -1.901844140393 (3,197), 72: -1.913741820345 (3,217), 73: -1.898274836407 (3,191), 74: -1.908982748364 (3,209). Best -1.913741820345; median -1.904223676383. Last improvements were about minute 53.9, 54.2, 30.9, none, and 26.7, respectively. Proposal rates were 6.70k, 6.74k, 6.67k, 6.70k, and 6.66k/s; accepted proposals were logged separately. Peak observed RAM stayed below 73%.
+- Seed 72 best has epoch fill sums [3217, 3217, 3217]. It verified with the official evaluator at -1.9137418203450327 (3,217 weakest-epoch cells). Final vector saved to `results/final/dro_best.json` and `.txt`, both reloaded and verified (240 values, exact same official score). Prior final files preserved as `results/final/dro_prev_-1.900654.json` and `.txt`.
+
+## 2026-12-05 — DRO small-scale continuous refinement
+
+- Checked for leftover Python workers: none. Free RAM 5.37 GB; disk 53.07 GB; 6 physical cores, so used 5 workers. Peak observed RAM during the run stayed around 66%, below the 85% limit.
+- Kept the existing search logic and validated updater intact; added optional `--checkpoint` and `--small-scales` controls. Seeds 80–82 used new RNG seeds from prior pool-based checkpoint starts. Seeds 83–84 resumed the seed 72 best checkpoint with continuous perturbation scales of 0.05, 0.1, 0.2, and 0.3 grid cell; pool swaps remained enabled.
+- Stopped at minute 63 when all five seeds had been flat for at least 25 minutes. Final official scores/cells and last improvement: seed 80 -1.906603212374 / 3,205 (about minute 36.3); seed 81 -1.911362284355 / 3,213 (about minute 37.0); seed 82 -1.908982748364 / 3,209 (no improvement); seed 83 -1.913741820345 / 3,217 (no improvement); seed 84 -1.913741820345 / 3,217 (no improvement). Median -1.911362284355; best -1.913741820345. Proposal rates at stop were about 5.2k/s for all five; accepted counts were logged separately.
+- Scanned and verified the best checkpoint with `results/official_dro_40.py`: 240 values, -1.9137418203450327, 3,217 weakest-epoch cells. This ties the current best and is not strictly better, so `results/final/dro_best.json/.txt` and the preserved previous vector were left unchanged.

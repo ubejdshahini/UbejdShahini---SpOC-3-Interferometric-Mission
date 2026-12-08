@@ -87,3 +87,20 @@ results/tmp/
 *.log
 
 setup.md
+
+results/dro40_pool_elite_3m.npy
+results/dro40_pool_elite_3m_*.npy
+results/halo_pool_near_neutral_5m.npy
+results/resume_smoke*
+
+results/*pool*.npy
+results/*_unique.npy
+results/*multicluster*
+
+results/*pool*.npy
+results/*_unique.npy
+results/*multicluster*
+results/halo_v2_*
+results/dro40_fitted_*
+results/dro40_local_*
+results/resume_smoke*

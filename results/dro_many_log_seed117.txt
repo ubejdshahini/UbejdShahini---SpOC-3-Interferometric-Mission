@@ -1,0 +1,12 @@
+2026-12-08 22:02:43 seed=117 elapsed_min=1.00 best=-1.894705532421 cells=3185 epoch_cells=[3185, 3193, 3185] proposals_per_sec=3675.07 accepted=106403 acceptance=0.482545 temp=0.002414528 last_improve_min=1.00
+2026-12-08 22:03:43 seed=117 elapsed_min=2.00 best=-1.894705532421 cells=3185 epoch_cells=[3185, 3193, 3185] proposals_per_sec=3683.05 accepted=207563 acceptance=0.469636 temp=0.001937491 last_improve_min=2.00
+2026-12-08 22:04:43 seed=117 elapsed_min=3.00 best=-1.894705532421 cells=3185 epoch_cells=[3185, 3193, 3185] proposals_per_sec=3651.10 accepted=302953 acceptance=0.460977 temp=0.001567195 last_improve_min=3.00
+2026-12-08 22:05:43 seed=117 elapsed_min=4.00 best=-1.894705532421 cells=3185 epoch_cells=[3185, 3193, 3185] proposals_per_sec=3622.14 accepted=394891 acceptance=0.454256 temp=0.001267671 last_improve_min=4.00
+2026-12-08 22:06:43 seed=117 elapsed_min=5.00 best=-1.894705532421 cells=3185 epoch_cells=[3185, 3193, 3185] proposals_per_sec=3618.12 accepted=486473 acceptance=0.448183 temp=0.001022319 last_improve_min=5.00
+2026-12-08 22:07:43 seed=117 elapsed_min=6.00 best=-1.894705532421 cells=3185 epoch_cells=[3185, 3193, 3185] proposals_per_sec=3620.00 accepted=577249 acceptance=0.442948 temp=0.0008219833 last_improve_min=6.00
+2026-12-08 22:08:43 seed=117 elapsed_min=7.00 best=-1.894705532421 cells=3185 epoch_cells=[3185, 3193, 3185] proposals_per_sec=3611.42 accepted=664772 acceptance=0.438273 temp=0.0006675512 last_improve_min=7.00
+2026-12-08 22:09:43 seed=117 elapsed_min=8.00 best=-1.894705532421 cells=3185 epoch_cells=[3185, 3193, 3185] proposals_per_sec=3611.08 accepted=753159 acceptance=0.434519 temp=0.0005388887 last_improve_min=8.00
+2026-12-08 22:10:43 seed=117 elapsed_min=9.00 best=-1.894705532421 cells=3185 epoch_cells=[3185, 3193, 3185] proposals_per_sec=3600.92 accepted=838631 acceptance=0.431284 temp=0.0004402787 last_improve_min=9.00
+2026-12-08 22:11:43 seed=117 elapsed_min=10.00 best=-1.894705532421 cells=3185 epoch_cells=[3185, 3193, 3185] proposals_per_sec=3593.86 accepted=925152 acceptance=0.429043 temp=0.0003572027 last_improve_min=10.00
+2026-12-08 22:12:43 seed=117 elapsed_min=11.00 best=-1.894705532421 cells=3185 epoch_cells=[3185, 3193, 3185] proposals_per_sec=3577.54 accepted=1008611 acceptance=0.427164 temp=0.0002912556 last_improve_min=11.00
+2026-12-08 22:13:43 seed=117 elapsed_min=12.00 best=-1.894705532421 cells=3185 epoch_cells=[3185, 3193, 3185] proposals_per_sec=3572.71 accepted=1095103 acceptance=0.425721 temp=0.000236772 last_improve_min=12.00

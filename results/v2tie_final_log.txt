@@ -1,0 +1,2 @@
+2026-11-25 19:00:29 seed=112 elapsed_min=1.00 best=-1.522308149911 proposals_per_sec=43081.36 accepted_moves=478 proposals=2584882 acceptance=0.000185 temp=0.00054772259 tiebreak_cells=5132 last_improvement_min=0.93
+2026-11-25 19:01:27 seed=112 elapsed_min=1.97 best=-1.534205829863 proposals_per_sec=41549.75 accepted_moves=575 proposals=4902871 acceptance=0.000117 temp=0.00030608081 tiebreak_cells=5212 last_improvement_min=1.85

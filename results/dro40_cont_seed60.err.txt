@@ -1,0 +1,11 @@
+Traceback (most recent call last):
+  File "C:\Users\Admin\Documents\GitHub\UbejdShahini---SpOC-3-Interferometric-Mission\results\search_dro40_cont.py", line 218, in <module>
+    if __name__ == "__main__": main()
+                               ^^^^^^
+  File "C:\Users\Admin\Documents\GitHub\UbejdShahini---SpOC-3-Interferometric-Mission\results\search_dro40_cont.py", line 215, in main
+    best, path = run_seed(a.seed, a.minutes, starts[a.start], pool, poolsites, Path(a.log))
+                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\Admin\Documents\GitHub\UbejdShahini---SpOC-3-Interferometric-Mission\results\search_dro40_cont.py", line 153, in run_seed
+    cell_sigmas = np.asarray([.2, .4, .7, 1.0]) * (2.0 / base.G) / np.sqrt(9.0) / sens
+                  ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^~~~~~
+ValueError: operands could not be broadcast together with shapes (4,) (6,) 
