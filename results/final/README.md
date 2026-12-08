@@ -1,11 +1,13 @@
-# Final decision vectors
+﻿# Final vectors
 
-Each JSON file contains a flat numeric array; each TXT file contains the same array as a Python list written with `repr()` for round-trip precision.
+Vector order for N satellites: six flat coordinate blocks, each of length N: `[dx_1…dx_N, dy_1…dy_N, dz_1…dz_N, dvx_1…dvx_N, dvy_1…dvy_N, dvz_1…dvz_N]`. Beginner uses N=5; DRO and Halo use N=40.
 
-The official evaluators consume the vector in six contiguous coordinate blocks, with all satellites grouped within each block:
+## Official verification — 2026-12-08 17:20:41 +01:00
 
-`[dx_0..dx_(N-1), dy_0..dy_(N-1), dz_0..dz_(N-1), dvx_0..dvx_(N-1), dvy_0..dvy_(N-1), dvz_0..dvz_(N-1)]`.
+All JSON and TXT vectors were reloaded. The TXT score matched its JSON score exactly (absolute difference 0.0).
 
-For Beginner, N=5 (30 values). For DRO and Halo, N=40 (240 values). The velocities are the initial relative velocities.
-
-DRO (40 satellites): verified score -1.9137418203450327 (3,217 weakest-epoch cells), checked 2026-12-05 with `results/official_dro_40.py`.
+| Level | Official score | Integer weakest-epoch cells | Files | Check time (Europe/Budapest) |
+|---|---:|---:|---|---|
+| Beginner | -0.14285714285714285 | 63 / 441 | `beginner_best.json`, `beginner_best.txt` | 2026-12-08 17:20:41 +01:00 |
+| DRO | -1.9137418203450327 | 3,217 / 1,681 | `dro_best.json`, `dro_best.txt` | 2026-12-08 17:20:41 +01:00 |
+| Halo | -1.5806067816775728 | 2,657 / 1,681 | `halo_best.json`, `halo_best.txt` | 2026-12-08 17:20:41 +01:00 |
